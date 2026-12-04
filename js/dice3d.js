@@ -100,8 +100,19 @@ const fmt = (n) => (n >= 0 ? `+${n}` : `${n}`);
 /* ---------- utilitaires ---------- */
 const rng = (n) => 1 + Math.floor(Math.random() * n);
 /* dice-box #74/#100 : la lecture de face échoue parfois (value 0, impossible pour un dé).
-   Fallback : on tire la valeur localement — l'animation 3D reste visuelle, la valeur de jeu est juste. */
-const safeValue = (r, sides) => (Number.isInteger(r?.value) && r.value >= 1 && r.value <= sides ? r.value : rng(sides));
+   Fallback : on tire la valeur localement, MAIS on le signale dans la bannière.
+   Sans ce marqueur, le dé affiché à l'écran contredit le résultat enregistré
+   (le joueur voit 4, la fiche retient 9) : inacceptable pour un compagnon de JDR. */
+const safeValue = (r, sides, note) => {
+  if (Number.isInteger(r?.value) && r.value >= 1 && r.value <= sides) return r.value;
+  if (note) note.local = true;
+  return rng(sides);
+};
+
+/* Ligne discrète ajoutée aux bannières quand au moins une valeur est locale. */
+const localNoteHtml = (note) => (note?.local
+  ? `<div class="d3d-detail d3d-local-note" style="color:#fca5a5">${esc(t('d3dLocalFallback'))}</div>`
+  : '');
 
 /* ---------- jet de Dualité : 2d12 Espoir + Peur (+ d6 avantage/désavantage optionnel) ---------- */
 async function rollDuality({ mod = 0, label = '', charId = null, weaponUid = null, customDamage = null, advantage = false, disadvantage = false }) {
@@ -110,6 +121,7 @@ async function rollDuality({ mod = 0, label = '', charId = null, weaponUid = nul
   try {
     const hasAdvDis = Boolean(advantage ^ disadvantage);
     const use3d = getState().settings?.diceAnim !== false;
+    const rollNote = { local: false };
     let hope, fear, advVal = 0, disVal = 0;
     if (use3d) {
       try {
@@ -120,12 +132,13 @@ async function rollDuality({ mod = 0, label = '', charId = null, weaponUid = nul
         ];
         if (hasAdvDis) diceReq.push({ sides: 6, qty: 1, theme: 'nebula-gold-v2' });
         const rolls = await db.roll(diceReq);
-        hope = safeValue(rolls[0], 12);
-        fear = safeValue(rolls[1], 12);
-        advVal = (hasAdvDis && advantage) ? safeValue(rolls[2], 6) : 0;
-        disVal = (hasAdvDis && disadvantage) ? safeValue(rolls[2], 6) : 0;
+        hope = safeValue(rolls[0], 12, rollNote);
+        fear = safeValue(rolls[1], 12, rollNote);
+        advVal = (hasAdvDis && advantage) ? safeValue(rolls[2], 6, rollNote) : 0;
+        disVal = (hasAdvDis && disadvantage) ? safeValue(rolls[2], 6, rollNote) : 0;
       } catch (err3d) {
         console.warn('rollDuality 3D fallback:', err3d);
+        rollNote.local = true;
         hope = rng(12);
         fear = rng(12);
         advVal = (hasAdvDis && advantage) ? rng(6) : 0;
@@ -139,12 +152,12 @@ async function rollDuality({ mod = 0, label = '', charId = null, weaponUid = nul
     }
     const total = hope + fear + mod + advVal - disVal;
     const result = hope === fear ? 'crit' : hope > fear ? 'hope' : 'fear';
-    const word = result === 'crit' ? '★ Succès Critique !' : result === 'hope' ? 'Avec Espoir' : 'Avec Peur';
+    const word = result === 'crit' ? t('d3dCrit') : result === 'hope' ? t('d3dWithHope') : t('d3dWithFear');
 
     /* effets de jeu + historique en une seule écriture atomique */
     let stressCleared = false;
     const rec = { hope, fear, mod, adv: advVal || null, dis: disVal || null, total, result, label };
-    const fullLabel = `${label || 'Jet de Dualité'}${advVal ? ` · ▲ Avantage +${advVal}` : ''}${disVal ? ` · ▼ Désavantage −${disVal}` : ''}`;
+    const fullLabel = `${label || t('d3dDuality')}${advVal ? ` · ▲ ${t('d3dAdv')} +${advVal}` : ''}${disVal ? ` · ▼ ${t('d3dDisadv')} −${disVal}` : ''}`;
     const c = charId ? getChar(charId) : null;
     if (c) {
       const effHopeMax = Math.max(0, (c.hope.max || 6) - (c.scars || 0));
@@ -163,7 +176,7 @@ async function rollDuality({ mod = 0, label = '', charId = null, weaponUid = nul
 
     /* bannière interactive */
     const modTxt = mod ? ` ${fmt(mod)} (${esc(label)})` : (label ? ` (${esc(label)})` : '');
-    const advTxt = advVal ? ` + ${advVal} (Avantage)` : disVal ? ` − ${disVal} (Désavantage)` : '';
+    const advTxt = advVal ? ` + ${advVal} (${t('d3dAdv')})` : disVal ? ` − ${disVal} (${t('d3dDisadv')})` : '';
     const critSummary = result === 'crit'
       ? '<div class="d3d-detail" style="color:#fde68a;margin-top:4px">' + t('d3dAutoSuccess') + '</div>'
       : '';
@@ -172,15 +185,16 @@ async function rollDuality({ mod = 0, label = '', charId = null, weaponUid = nul
       : null;
 
     const gainLabel = result === 'crit'
-      ? (charId ? (stressCleared ? '✦ +1 Espoir · −1 Stress appliqués' : '✦ +1 Espoir appliqué (Stress déjà à 0)') : '✦ Critique : réussite auto · +1 Espoir · −1 Stress')
-      : '✦ +1 Espoir appliqué';
+      ? (charId ? (stressCleared ? t('d3dGainCritStress') : t('d3dGainCritNoStress')) : t('d3dGainCritFree'))
+      : t('d3dGainHope');
 
     showBanner(`
       <div class="d3d-dice"><span class="d3d-die hope">${hope}</span><span class="d3d-die fear">${fear}</span>${advVal ? `<span class="d3d-die" title="${t('d3dAdv')}">+${advVal}</span>` : ''}${disVal ? `<span class="d3d-die" title="${t('d3dDisadv')}">−${disVal}</span>` : ''}</div>
       <div class="d3d-total">${total}</div>
       <div class="d3d-status ${result}">${word}</div>
-      <div class="d3d-detail">Espoir ${hope} · Peur ${fear}${modTxt}${advTxt} = ${total}</div>
-      ${critSummary}`,
+      <div class="d3d-detail">${esc(t('d3dDetailLine', { h: hope, f: fear }))}${modTxt}${advTxt} = ${total}</div>
+      ${critSummary}
+      ${localNoteHtml(rollNote)}`,
       {
         buttons: [
           ...(result === 'hope' || result === 'crit'
@@ -189,7 +203,7 @@ async function rollDuality({ mod = 0, label = '', charId = null, weaponUid = nul
           ...(pendingDamage
             ? [{
                 id: 'dmg',
-                label: pendingDamage.crit ? '💥 Dégâts critiques →' : '🎲 Jet de dégâts →',
+                label: pendingDamage.crit ? t('d3dCritDamageLabel') : t('d3dRollDamageLabel'),
                 cls: 'primary',
                 action: () => {
                   const pd = pendingDamage;
@@ -201,7 +215,7 @@ async function rollDuality({ mod = 0, label = '', charId = null, weaponUid = nul
                 },
               }]
             : []),
-          { id: 'close', label: 'Fermer', cls: 'ghost', action: () => { try { diceBox?.clear(); } catch (e) { /* noop */ } closeBanner(); } },
+          { id: 'close', label: t('close'), cls: 'ghost', action: () => { try { diceBox?.clear(); } catch (e) { /* noop */ } closeBanner(); } },
         ],
       });
     return rec;
@@ -249,6 +263,7 @@ async function rollDice(notation, { label = '', critInfo = null } = {}) {
     const { clean, diceReqs, expectedSides, flatMod } = parseMultiDice(notation);
     const dbPayload = diceReqs.map(({ sides, qty, theme }) => ({ sides, qty, theme }));
     const use3d = getState().settings?.diceAnim !== false;
+    const rollNote = { local: false };
     let rolls = [];
     if (use3d) {
       try {
@@ -257,6 +272,7 @@ async function rollDice(notation, { label = '', critInfo = null } = {}) {
       } catch (err3d) {
         console.warn('rollDice 3D fallback:', err3d);
         rolls = [];
+        rollNote.local = true;
       }
     }
     /* lecture sûre par dé : fallback local aux faces exactes du dé concerné (dice-box #74) */
@@ -267,7 +283,9 @@ async function rollDice(notation, { label = '', critInfo = null } = {}) {
       const r = rolls[i];
       const exp = expectedSides[i] || expectedSides[0] || { sides: 6, sign: 1 };
       const sides = parseInt(String(r?.dieType || '').replace('d', '') || r?.sides || exp.sides, 10) || exp.sides;
-      const v = r ? safeValue(r, sides) : rng(sides);
+      let v;
+      if (r) v = safeValue(r, sides, rollNote);
+      else { if (use3d) rollNote.local = true; v = rng(sides); }
       values.push(exp.sign < 0 ? -v : v);
       diceSum += exp.sign < 0 ? -v : v;
     }
@@ -284,8 +302,9 @@ async function rollDice(notation, { label = '', critInfo = null } = {}) {
     showBanner(`
       <div class="d3d-total">${total}</div>
       <div class="d3d-status ${statusCls}">${esc(label || clean)}</div>
-      <div class="d3d-detail">${detailHtml}</div>`,
-      { buttons: [{ id: 'close', label: 'Fermer', cls: 'ghost', action: () => { try { diceBox?.clear(); } catch (e) { /* noop */ } closeBanner(); } }] });
+      <div class="d3d-detail">${detailHtml}</div>
+      ${localNoteHtml(rollNote)}`,
+      { buttons: [{ id: 'close', label: t('close'), cls: 'ghost', action: () => { try { diceBox?.clear(); } catch (e) { /* noop */ } closeBanner(); } }] });
     return { total, rolls: values, mod: flatMod, critMax: critInfo?.critMax || 0 };
   } catch (e) {
     console.error('rollDice:', e);
@@ -301,7 +320,7 @@ export async function rollCustomDamage({ qty = 1, dice = 'd6', bonus = 0, label 
   const spec = calcDamageSpec(qty, dice, bonus, { crit });
   if (spec.crit) {
     return rollDice(spec.fullNotation, {
-      label: `💥 Critique — ${label}`,
+      label: t('d3dCritDamageTitle', { label }),
       critInfo: { critMax: spec.critMax, diceOnly: spec.diceOnlyNotation, flatBonus: spec.flatBonus },
     });
   }
@@ -318,7 +337,7 @@ export async function rollDamage(charId, weaponUid, { crit = false } = {}) {
     qty: c.proficiency,
     dice: w.dice || 'd6',
     bonus: w.dmgBonus || 0,
-    label: `Dégâts — ${w.name}`,
+    label: t('d3dDamageLabel', { name: w.name }),
     crit,
   });
 }

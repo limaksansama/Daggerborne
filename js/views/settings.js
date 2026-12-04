@@ -24,8 +24,9 @@ export async function render(main, params) {
       <div style="display:flex;gap:.55rem;flex-wrap:wrap">
         <button class="btn small" id="exp-all">⬆ Exporter tout (JSON)</button>
         <button class="btn ghost small" id="imp-all">⬇ Importer sauvegarde (fichier)</button>
+        <button class="btn ghost small" id="imp-replace">${t('setReplace')}</button>
         <button class="btn ghost small" id="imp-paste">📋 Coller une sauvegarde</button>
-        <button class="btn ghost small" id="wipe">Effacer les jets</button>
+        <button class="btn ghost small" id="wipe">${t('settingsClearRolls')}</button>
         <button class="btn danger small" id="wipe-all">Tout effacer</button>
       </div>
       <input type="file" id="file-backup" accept=".json,application/json,text/plain" style="display:none">
@@ -106,15 +107,22 @@ export async function render(main, params) {
     </p>
   </div>`;
 
-  const applyBackupText = async (rawText) => {
-    const replace = await confirmModal(t('setImportConfirm'));
-    if (!replace) return;
+  /* `mode` reflète le bouton utilisé : le mode « replace » existait dans core.js
+     mais aucun chemin d'interface ne l'atteignait (la confirmation ne proposait
+     que fusionner ou annuler). */
+  const applyBackupText = async (rawText, mode = 'merge') => {
+    if (mode !== 'replace') {
+      const ok = await confirmModal(t('setImportConfirm'));
+      if (!ok) return;
+    }
     try {
-      const res = importFullBackupFromText(rawText, 'merge');
-      toast(`Sauvegarde importée : ${res.added} ajouté(s), ${res.updated} mis à jour.`);
+      const res = importFullBackupFromText(rawText, mode);
+      toast(mode === 'replace'
+        ? t('setReplaced', { n: res.added })
+        : t('setMerged', { added: res.added, updated: res.updated }));
       render(main, params);
     } catch (err) {
-      toast(err?.message || 'Fichier de sauvegarde invalide.');
+      toast(err?.message || t('setInvalidBackup'));
     }
   };
 
@@ -129,19 +137,28 @@ export async function render(main, params) {
   $('#exp-all', main).addEventListener('click', () => {
     exportJsonFile('daggerborne-sauvegarde.json', exportBackupPayload(), 'Exporter toute la sauvegarde');
   });
-  $('#imp-all', main).addEventListener('click', () => $('#file-backup', main).click());
+  let importMode = 'merge';
+  $('#imp-all', main).addEventListener('click', () => { importMode = 'merge'; $('#file-backup', main).click(); });
+  $('#imp-replace', main).addEventListener('click', async () => {
+    if (!await confirmModal(t('setReplaceConfirm'), { danger: true })) return;
+    importMode = 'replace';
+    $('#file-backup', main).click();
+  });
   $('#file-backup', main).addEventListener('change', (e) => {
     const f = e.target.files?.[0];
     e.target.value = '';
+    const mode = importMode;
+    importMode = 'merge';
     if (!f) return;
     if (f.size > MAX_BACKUP_IMPORT_BYTES) {
-      toast('Sauvegarde trop volumineuse (max 10 Mo).');
+      toast(t('setBackupTooBig'));
       return;
     }
     const rd = new FileReader();
     rd.onload = () => {
-      try { applyBackupText(rd.result); }
-      catch (err) { toast(err?.message || 'Fichier de sauvegarde invalide.'); }
+      /* applyBackupText est async : sans .catch, une erreur de lecture remonterait
+         hors du try/catch synchrone et deviendrait une rejet non gérée. */
+      applyBackupText(rd.result, mode).catch((err) => toast(err?.message || t('setInvalidBackup')));
     };
     rd.readAsText(f);
   });
@@ -151,7 +168,7 @@ export async function render(main, params) {
       onImport: (raw, close) => {
         const res = importFullBackupFromText(raw, 'merge');
         close();
-        toast(`Sauvegarde importée : ${res.added} ajouté(s), ${res.updated} mis à jour.`);
+        toast(t('setMerged', { added: res.added, updated: res.updated }));
         render(main, params);
       },
     });

@@ -32,6 +32,17 @@ test('DATA_VER garde un format de version valide', () => {
   assert.match(read('js/core.js'), /const DATA_VER = 'v\d+'/);
 });
 
+/* La version était recopiée à la main dans app.js : elle pouvait diverger de
+   package.json sans que rien ne le signale. package.json reste la référence. */
+test('La version affichée dans app.js suit package.json', () => {
+  const pkg = JSON.parse(read('package.json'));
+  const app = read('js/app.js');
+  assert.ok(
+    app.includes(`v.${pkg.version}`),
+    `js/app.js doit afficher v.${pkg.version} (version de package.json)`,
+  );
+});
+
 test('Toutes les icônes du manifeste sont précachées', () => {
   const manifest = JSON.parse(read('manifest.webmanifest'));
   const cached = new Set(precacheList());

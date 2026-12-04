@@ -110,7 +110,7 @@ export function initFab() {
   $('#d3d-quick', root).addEventListener('click', async () => {
     if (isRolling()) return;
     closeAll();
-    await rollDuality({ mod: 0, label: 'Dualité' });
+    await rollDuality({ mod: 0, label: t('d3dDualityShort') });
   });
   $$('[data-d3d-die]', root).forEach(b => b.addEventListener('click', () => {
     const total = Object.values(sel).reduce((a, b) => a + b, 0);
@@ -125,7 +125,7 @@ export function initFab() {
     const notation = Object.entries(sel).filter(([, q]) => q > 0).map(([d, q]) => `${q}d${d}`).join(' + ');
     if (!notation) return;
     sel = {}; refreshSel(); closeAll();
-    await rollDice(notation, { label: 'Sélection' });
+    await rollDice(notation, { label: t('d3dSelection') });
   });
   $('#d3d-hist-btn', root).addEventListener('click', () => {
     const wasOpen = hist.classList.contains('open');

@@ -8,23 +8,40 @@
    pied sticky ; geste retour Android = étape précédente (popstate). */
 import { $, $$, el, esc, data, toast, saveChar, T, addToHand } from '../core.js';
 
-import { t } from '../i18n.js';
+import { t, getLang } from '../i18n.js';
+/* Descriptions bilingues : le contenu était figé en français même en mode EN. */
 export const LEVELUP_OPTIONS = {
-  attributes: 'Gagnez un bonus de +1 à deux traits non cochés, puis cochez-les.',
-  hitPointSlots: 'Gagnez de façon permanente un emplacement de PV.',
-  stressSlots: 'Gagnez de façon permanente un emplacement de Stress.',
-  experiences: 'Gagnez de façon permanente un bonus de +1 à deux Expériences.',
-  domainCard: 'Choisissez une carte de domaine supplémentaire de votre niveau ou inférieur dans un domaine accessible.',
-  evasion: 'Gagnez de façon permanente un bonus de +1 à votre Évasion.',
-  subclass: 'Prenez une carte de sous-classe améliorée. Rayez ensuite l\'option de Multiclassage pour ce palier.',
-  proficiency: 'Augmentez votre Maîtrise de +1. (Option à double coût : elle consomme vos 2 points d\'amélioration.)',
-  multiclass: 'Multiclassage : choisissez une classe supplémentaire. Rayez l\'option « carte de sous-classe » et l\'autre multiclassage de ce palier.',
+  attributes: ['Gagnez un bonus de +1 à deux traits non cochés, puis cochez-les.',
+               'Gain +1 to two unmarked traits, then mark them.'],
+  hitPointSlots: ['Gagnez de façon permanente un emplacement de PV.',
+                  'Permanently gain one Hit Point slot.'],
+  stressSlots: ['Gagnez de façon permanente un emplacement de Stress.',
+                'Permanently gain one Stress slot.'],
+  experiences: ['Gagnez de façon permanente un bonus de +1 à deux Expériences.',
+                'Permanently gain +1 to two Experiences.'],
+  domainCard: ['Choisissez une carte de domaine supplémentaire de votre niveau ou inférieur dans un domaine accessible.',
+               'Take an additional domain card of your level or lower from an accessible domain.'],
+  evasion: ['Gagnez de façon permanente un bonus de +1 à votre Évasion.',
+            'Permanently gain +1 to your Evasion.'],
+  subclass: ['Prenez une carte de sous-classe améliorée. Rayez ensuite l\'option de Multiclassage pour ce palier.',
+             'Take an upgraded subclass card. Then cross out the Multiclass option for this tier.'],
+  proficiency: ['Augmentez votre Maîtrise de +1. (Option à double coût : elle consomme vos 2 points d\'amélioration.)',
+                'Increase your Proficiency by 1. (Double-cost option: it uses both upgrade points.)'],
+  multiclass: ['Multiclassage : choisissez une classe supplémentaire. Rayez l\'option « carte de sous-classe » et l\'autre multiclassage de ce palier.',
+               'Multiclass: choose an additional class. Cross out the subclass card option and the other multiclass option for this tier.'],
+};
+const optionLabel = (id) => {
+  const entry = LEVELUP_OPTIONS[id];
+  if (!entry) return id;
+  return getLang() === 'en' ? entry[1] : entry[0];
 };
 /* structure du wizard : une seule fonction render() qui redessine l'étape courante */
 const TIER_OF = (lvl) => (lvl <= 1 ? 1 : lvl <= 4 ? 2 : lvl <= 7 ? 3 : 4);
 const TRAIT_KEYS = ['agility', 'strength', 'finesse', 'instinct', 'presence', 'knowledge'];
 /* fonction (et non constante) : le titre doit suivre la langue courante */
-const stepTitles = () => ['Récompense de palier', 'Améliorations', 'Carte(s) de domaine', 'Échange de carte', t('createResume')];
+const stepTitles = () => [
+  t('lvlStepReward'), t('lvlStepUpgrades'), t('lvlStepCards'), t('lvlStepSwap'), t('createResume'),
+];
 
 /* ---------- validation ---------- */
 export function traitsAvailable(c) {
@@ -131,7 +148,7 @@ async function runLevelUpWizard(c, ctx) {
     return newLevel;
   };
 
-  const back = el(`<div class="modal-back"></div>`);
+  const back = el(`<div class="modal-back" role="dialog" aria-modal="true"></div>`);
   const sheet = el(`<div class="modal-sheet dh-lvlup"></div>`);
   back.appendChild(sheet);
   document.body.appendChild(back);
@@ -177,7 +194,7 @@ async function runLevelUpWizard(c, ctx) {
     }
     else if (wiz.step === 3) { main = 'Suivant'; mainDis = wiz.cardPicks.length !== cardQuota(); }
     else if (wiz.step === 4) { main = wiz.swapIndex === null ? 'Passer cette étape' : 'Suivant'; mainAct = wiz.swapIndex === null ? 'skip' : 'next'; mainDis = wiz.swapIndex !== null && !wiz.swapPick; }
-    else { main = 'Appliquer la montée de niveau'; mainAct = 'apply'; }
+    else { main = t('lvlApply'); mainAct = 'apply'; }
     return `<div class="lu-foot">
       ${prev}
       <button class="btn" data-lu-main data-act="${mainAct}" ${mainDis ? 'disabled' : ''}>${main}</button>
@@ -189,7 +206,7 @@ async function runLevelUpWizard(c, ctx) {
     <div class="lu-prog">
       ${[1, 2, 3, 4, 5].map(n => `
         <div class="lu-pseg ${n <= wiz.step ? 'on' : ''} ${n === wiz.step ? 'cur' : ''}"></div>`).join('')}
-      <span class="lu-plbl">Étape ${wiz.step}/5 · ${esc(stepTitles()[wiz.step - 1])}</span>
+      <span class="lu-plbl">${t('createStep')} ${wiz.step}/5 · ${esc(stepTitles()[wiz.step - 1])}</span>
     </div>`;
 
   /* ================= RENDER ================= */
@@ -200,7 +217,7 @@ async function runLevelUpWizard(c, ctx) {
     const counts = tierCounts(c, newTier);
     const head = `
       <div class="lu-head">
-        <h3>Montée en niveau ${c.level} → ${newLevel}</h3>
+        <h3>${esc(t('lvlHead', { from: c.level, to: newLevel }))}</h3>
         <div class="ms-meta">${T.tiers[newTier]} · ${esc(cl?.fr || '')}${c.subclassId ? ' · ' + esc(subclasses.find(s => s.id === c.subclassId)?.fr || '') : ''}</div>
         ${progress()}
       </div>`;
@@ -210,32 +227,33 @@ async function runLevelUpWizard(c, ctx) {
     if (wiz.step === 1) {
       body = `
       <div class="lu-reward">
-        <div class="lu-r-head">★ Récompense de niveau ${newLevel}</div>
+        <div class="lu-r-head">★ ${esc(t('lvlRewardHead', { n: newLevel }))}</div>
         <ul class="lu-r-list">
-          <li>✦ Seuils de dégâts : <b>+1</b> automatique (Mineur · Majeur · Sévère)</li>
+          <li>✦ ${t('lvlThresholdGain')}</li>
           ${reward ? `
-          <li>✦ Gagnez une <b>Expérience supplémentaire</b> à <b>+2</b> — nommez-la ci-dessous</li>
-          <li>✦ <b>+1 Maîtrise</b> permanent (dé de dégâts : ${c.proficiency + 1})</li>
-          ${newLevel !== 2 ? '<li>✦ Effacez toutes les <b>' + t('lvlTradeMarkChk') + '</b> (ils redeviennent améliorables)</li>' : ''}` : ''}
+          <li>✦ ${t('lvlExpGain')}</li>
+          <li>✦ ${t('lvlProfGain', { die: c.proficiency + 1 })}</li>
+          ${newLevel !== 2 ? '<li>✦ ' + t('lvlTraitResetA') + ' <b>' + t('lvlTradeMarkChk') + '</b> ' + t('lvlTraitResetB') + '</li>' : ''}` : ''}
         </ul>
       </div>
       ${reward ? `
       <div class="lu-sub">
-        <div class="lu-sub-lbl">Nouvelle Expérience (+2)</div>
-        <input type="text" class="lu-input" id="lu-expname" placeholder="Ex. « J'ai vécu parmi les loups »" value="${esc(wiz.expName)}" autocomplete="off">
-        <div class="lu-hint">Elle sera immédiatement disponible pour vos choix de l'étape suivante.</div>
+        <div class="lu-sub-lbl">${t('lvlNewExp')}</div>
+        <input type="text" class="lu-input" id="lu-expname" placeholder="${esc(t('lvlNewExpPh'))}" value="${esc(wiz.expName)}" autocomplete="off">
+        <div class="lu-hint">${t('lvlNewExpHint')}</div>
       </div>` : ''}`;
     }
     /* ---------------- ÉTAPE 2 : améliorations ---------------- */
     else if (wiz.step === 2) {
       body = `
-      <div class="lu-count">Points d'amélioration : <b>${pts()} / 2</b></div>
+      <div class="lu-count">${t('lvlPointsLabel')} <b>${pts()} / 2</b></div>
       <div class="lu-opts">
         ${Object.entries(LEVELUP_OPTIONS).filter(([id]) => {
           if (id === 'subclass' && (c.multiclassed || c.subcardTaken?.[newTier] || wiz.choices.includes('multiclass'))) return false;
           if (id === 'multiclass' && (c.multiclassed || newTier < 3 || c.subcardTaken?.[newTier] || wiz.choices.includes('subclass'))) return false;
           return true;
-        }).map(([id, label]) => {
+        }).map(([id]) => {
+          const label = optionLabel(id);
           const selCount = id === 'proficiency' ? wiz.profChecks : wiz.choices.filter(x => x === id).length;
           const isPicked = wiz.choices.includes(id);
           const maxSel = id === 'proficiency' ? 2 : 1;
@@ -252,19 +270,19 @@ async function runLevelUpWizard(c, ctx) {
       </div>
       ${wiz.choices.includes('attributes') ? `
       <div class="lu-sub">
-        <div class="lu-sub-lbl" data-lucnt="attributes">Deux traits non cochés (+1 chacun) — ${wiz.traitPicks.length}/2</div>
+        <div class="lu-sub-lbl" data-lucnt="attributes">${esc(t('lvlTraitsPick', { n: wiz.traitPicks.length }))}</div>
         <div class="lu-traitpick">
           ${TRAIT_KEYS.map(k => {
             const marked = c.traitMarks?.includes(k);
             const picked = wiz.traitPicks.includes(k);
             return `<button class="lu-tp ${picked ? 'sel' : ''}" data-lutrait="${k}" ${marked ? 'disabled' : ''}>
-              ${T.traits[k]} ${c.traits[k] >= 0 ? '+' : ''}${c.traits[k]}${marked ? ' · coché' : ''}</button>`;
+              ${T.traits[k]} ${c.traits[k] >= 0 ? '+' : ''}${c.traits[k]}${marked ? ' · ' + t('lvlMarked') : ''}</button>`;
           }).join('')}
         </div>
       </div>` : ''}
       ${wiz.choices.includes('experiences') ? `
       <div class="lu-sub">
-        <div class="lu-sub-lbl" data-lucnt="experiences">Deux Expériences (+1 chacune) — ${wiz.expPicks.length}/2</div>
+        <div class="lu-sub-lbl" data-lucnt="experiences">${esc(t('lvlExpPick', { n: wiz.expPicks.length }))}</div>
         <div class="lu-exppick">
           ${expList().map(e => `
             <button class="lu-tp ${wiz.expPicks.includes(e.idx) ? 'sel' : ''}" data-luexp="${e.idx}" ${!e.name.trim() ? 'disabled' : ''}>
@@ -596,7 +614,7 @@ async function runLevelUpWizard(c, ctx) {
   /* actualise le compteur de points d'amélioration sans re-render */
   const updatePoints = () => {
     const cnt = $('.lu-count', sheet);
-    if (cnt) cnt.innerHTML = `Points d'amélioration : <b>${pts()} / 2</b>`;
+    if (cnt) cnt.innerHTML = `${t('lvlPointsLabel')} <b>${pts()} / 2</b>`;
   };
   const updateMain = () => {
     const b = $('[data-lu-main]', sheet);

@@ -15,32 +15,58 @@ export const el = (html) => {
 };
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const toast = (msg) => {
-  const node = el(`<div class="toast">${esc(msg)}</div>`);
+  /* aria-live : sans cela, les messages de confirmation et d'erreur ne sont
+     jamais annoncés par un lecteur d'écran. */
+  const node = el(`<div class="toast" role="status" aria-live="polite">${esc(msg)}</div>`);
   document.body.appendChild(node);
   setTimeout(() => node.remove(), 2600);
 };
+
+/* Piège de focus commun à toutes les surcouches (.modal-back) : Tab ne sort plus
+   de la modale au lieu de filer dans la page derrière. */
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab') return;
+    const modals = document.querySelectorAll('.modal-back');
+    const back = modals[modals.length - 1];
+    if (!back) return;
+    const focusables = [...back.querySelectorAll('button, [href], input, select, textarea, summary')]
+      .filter(n => n && !n.disabled);
+    if (!focusables.length) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    const active = document.activeElement;
+    if (!active || !back.contains(active)) { e.preventDefault?.(); first.focus?.(); return; }
+    if (!e.shiftKey && active === last) { e.preventDefault?.(); first.focus?.(); }
+    else if (e.shiftKey && active === first) { e.preventDefault?.(); last.focus?.(); }
+  });
+}
 export function confirmModal(msg, { title = '', okLabel = '', cancelLabel = '', danger = false } = {}) {
   const en = getLang() === 'en';
   const hdr = title || (en ? 'Confirmation' : 'Confirmation');
   const okTxt = okLabel || (en ? 'Confirm' : 'Confirmer');
   const cancelTxt = cancelLabel || (en ? 'Cancel' : 'Annuler');
   return new Promise((resolve) => {
-    const back = el(`<div class="modal-back"></div>`);
+    const back = el(`<div class="modal-back" role="dialog" aria-modal="true" aria-labelledby="cm-title"></div>`);
     const sheet = el(`<div class="modal-sheet"></div>`);
     back.appendChild(sheet);
     sheet.innerHTML = `
-      <h3>${esc(hdr)}</h3>
+      <h3 id="cm-title">${esc(hdr)}</h3>
       <p style="font-size:.9rem;color:var(--text-dim);line-height:1.5;margin:.5rem 0 1rem">${esc(msg)}</p>
       <div style="display:flex;gap:.5rem;justify-content:flex-end">
         <button type="button" class="btn ghost small" id="cm-cancel">${esc(cancelTxt)}</button>
         <button type="button" class="btn ${danger ? 'danger ' : ''}small" id="cm-ok">${esc(okTxt)}</button>
       </div>`;
     let settled = false;
+    /* le focus revient à l'élément déclencheur à la fermeture (sinon il retombe
+       sur <body> et la navigation au clavier repart du début de la page). */
+    const prevFocus = document.activeElement;
     const finish = (val) => {
       if (settled) return;
       settled = true;
       document.removeEventListener('keydown', onKey);
       back.remove();
+      if (prevFocus && prevFocus !== document.body) { try { prevFocus.focus?.(); } catch (e) { /* noop */ } }
       resolve(val);
     };
     const onKey = (e) => { if (e.key === 'Escape') finish(false); };
@@ -199,22 +225,31 @@ function loadSync() {
   return defaultState();
 }
 
+/* Une seule connexion pour toute la session : `save()` était appelé à chaque
+   clic sur un pip de PV et rouvrait une connexion IndexedDB à chaque fois. */
+let idbPromise = null;
 function openIdb() {
   if (!idbAvailable) return Promise.resolve(null);
-  return new Promise((resolve) => {
+  if (idbPromise) return idbPromise;
+  idbPromise = new Promise((resolve) => {
     try {
       const req = indexedDB.open(IDB_NAME, 1);
       req.onupgradeneeded = () => {
         const db = req.result;
         if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
       };
-      req.onsuccess = () => resolve(req.result);
+      req.onsuccess = () => {
+        const db = req.result;
+        db.onversionchange = () => { try { db.close(); } catch (e) { /* noop */ } idbPromise = null; };
+        resolve(db);
+      };
       req.onerror = () => { idbAvailable = false; resolve(null); };
     } catch (e) {
       idbAvailable = false;
       resolve(null);
     }
   });
+  return idbPromise;
 }
 
 async function idbGet(key) {
@@ -274,10 +309,29 @@ export async function initStorage() {
   return state;
 }
 
+/* Écritures IndexedDB : une seule à la fois, la plus récente gagne. Avant, des
+   `save()` rapprochés partaient en parallèle et pouvaient s'appliquer dans le
+   désordre (un ancien état écrasait le nouveau). */
+let idbWriteInFlight = false;
+let pendingSnapshot = null;
+
+function flushIdb() {
+  if (idbWriteInFlight || !pendingSnapshot || !idbAvailable) return;
+  const snapshot = pendingSnapshot;
+  pendingSnapshot = null;
+  idbWriteInFlight = true;
+  idbSet(IDB_KEY, snapshot).catch(() => false).then(() => {
+    idbWriteInFlight = false;
+    if (pendingSnapshot) flushIdb();
+  });
+}
+
 function save() {
   state._savedAt = Date.now();
   const snapshot = JSON.parse(JSON.stringify(state));
-  if (idbAvailable) idbSet(IDB_KEY, snapshot);
+  /* La sauvegarde en attente est remplacée : 10 clics rapides = 1 écriture. */
+  pendingSnapshot = snapshot;
+  flushIdb();
   try {
     localStorage.setItem(LS_KEY, JSON.stringify(snapshot));
   } catch (e) {
@@ -299,9 +353,12 @@ export function setState(mut) { mut(state); save(); }
 
 export function getStorageInfo() {
   const json = JSON.stringify(state);
+  /* `json.length` compte des unités UTF-16 : en français, un accent pèse 2 octets.
+     On mesure donc les octets réels, comme pour les imports. */
+  const bytes = utf8ByteLength(json);
   return {
-    bytes: json.length,
-    kb: (json.length / 1024).toFixed(1),
+    bytes,
+    kb: (bytes / 1024).toFixed(1),
     chars: state.characters.length,
     rolls: state.rolls.length,
     idb: idbReady && idbAvailable,
@@ -509,7 +566,7 @@ export function exportJsonFile(filename, dataObj, title = 'Export JSON') {
     try { triggerDownload(); } catch (e) { /* fallback via modal ci-dessous */ }
   }
 
-  const back = el(`<div class="modal-back"></div>`);
+  const back = el(`<div class="modal-back" role="dialog" aria-modal="true"></div>`);
   const sheet = el(`<div class="modal-sheet"></div>`);
   back.appendChild(sheet);
   document.body.appendChild(back);
@@ -600,7 +657,7 @@ export function exportJsonFile(filename, dataObj, title = 'Export JSON') {
 
 /* Modal universel « Coller un JSON » (tablette / Android sans explorateur de fichiers) */
 export function openPasteJsonModal({ title = 'Coller un JSON', placeholder = '{ ... }', onImport }) {
-  const back = el(`<div class="modal-back"></div>`);
+  const back = el(`<div class="modal-back" role="dialog" aria-modal="true"></div>`);
   const sheet = el(`<div class="modal-sheet"></div>`);
   back.appendChild(sheet);
   document.body.appendChild(back);

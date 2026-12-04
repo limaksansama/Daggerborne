@@ -41,18 +41,18 @@ export async function render(main, params) {
   }
 
   const en = getLang() === 'en';
-  const charOptNone = en ? '— Free roll (no character) —' : '— Jet libre (aucun personnage) —';
+  const charOptNone = t('freeRollNone');
 
   main.innerHTML = `
   <div class="view">
-    <h1 class="page-title">Dés de Dualité</h1>
-    <p class="page-sub">${c ? `Jet pour <b style="color:var(--golden)">${esc(c.name)}</b> — ` : ''}Deux d12 : dé d'Espoir + dé de Peur. Espoir > Peur = jet avec Espoir ; mêmes résultats = succès critique.</p>
+    <h1 class="page-title">${t('diceTitle')}</h1>
+    <p class="page-sub">${c ? `${t('diceRollFor')} <b style="color:var(--golden)">${esc(c.name)}</b> — ` : ''}${t('diceSub')}</p>
 
     <div class="dice-hero">
       <div class="duality-pair">
-        <div class="die-big hope" id="die-hope"><span class="lbl">Espoir d12</span><span class="val" id="val-hope">—</span></div>
+        <div class="die-big hope" id="die-hope"><span class="lbl">${t('hopeDie')}</span><span class="val" id="val-hope">—</span></div>
         <span class="duality-vs">+</span>
-        <div class="die-big fear" id="die-fear"><span class="lbl">Peur d12</span><span class="val" id="val-fear">—</span></div>
+        <div class="die-big fear" id="die-fear"><span class="lbl">${t('fearDie')}</span><span class="val" id="val-fear">—</span></div>
       </div>
       <div class="roll-result" id="roll-result"></div>
       <div class="roll-controls">
@@ -61,9 +61,9 @@ export async function render(main, params) {
           ${st.characters.map(ch => `<option value="${esc(ch.id)}" ${ui.charId === ch.id ? 'selected' : ''}>${esc(ch.name || t('unnamed'))}${ch.level ? ` (${t('level')} ${ch.level})` : ''}</option>`).join('')}
         </select>` : ''}
         ${c ? `<select id="roll-trait" style="grid-column:1/-1;background:var(--panel-3);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:.6rem;font-weight:700">
-          <option value="">— Trait (aucun) —</option>
+          <option value="">${t('traitNone')}</option>
           ${Object.entries(T.traits).map(([k, v]) => `<option value="${esc(k)}" ${ui.trait === k ? 'selected' : ''}>${esc(v)} ${effTraits[k] > 0 ? '+' : ''}${esc(effTraits[k])}</option>`).join('')}
-          ${c.experiences.map((e, i) => ({ e, i })).filter(x => x.e.name && x.e.name.trim()).map(x => `<option value="exp${x.i}" ${ui.trait === `exp${x.i}` ? 'selected' : ''}>✦ ${esc(x.e.name)} (+${esc(x.e.mod)} · −1 ${en ? 'Hope' : 'Espoir'})</option>`).join('')}
+          ${c.experiences.map((e, i) => ({ e, i })).filter(x => x.e.name && x.e.name.trim()).map(x => `<option value="exp${x.i}" ${ui.trait === `exp${x.i}` ? 'selected' : ''}>✦ ${esc(x.e.name)} (+${esc(x.e.mod)} · −1 ${t('hope')})</option>`).join('')}
         </select>` : ''}
         <button class="btn ghost ${ui.adv ? 'sel' : ''}" id="btn-adv">${t('sheetAdv6')}</button>
         <button class="btn ghost ${ui.disadv ? 'sel' : ''}" id="btn-disadv">${t('sheetDisadv6')}</button>
@@ -71,29 +71,29 @@ export async function render(main, params) {
       <button class="btn block" id="btn-roll" style="max-width:420px">${t('sheetRollDice')}</button>
     </div>
 
-    <div class="section-title">Historique</div>
+    <div class="section-title">${t('historyTitle')}</div>
     <div class="hist" id="hist"></div>
   </div>`;
 
   const histEl = $('#hist', main);
   if (!st.rolls.length) {
-    histEl.innerHTML = '<div class="empty"><div class="e-title">Aucun jet</div><div class="e-sub">Lancez vos Dés de Dualité (deux d12) : si votre dé d\'Espoir dépasse celui de la Peur, vous gagnez un Espoir.</div></div>';
+    histEl.innerHTML = `<div class="empty"><div class="e-title">${esc(t('noRolls'))}</div><div class="e-sub">${esc(t('noRollsSub'))}</div></div>`;
   }
   for (const r of st.rolls.slice(0, 25)) {
     if (r.hope == null) {
-      const notation = r.notation || 'Dés';
+      const notation = r.notation || t('plainDice');
       histEl.appendChild(el(`<div class="hist-item">
         <span class="hi-out plain" title="${esc(notation)}">${esc(notation)}</span>
-        <span class="hi-detail">${esc(r.label || 'Jet de dés')}</span>
+        <span class="hi-detail">${esc(r.label || t('rollHistory'))}</span>
         <span class="hi-total">${esc(r.total)}</span>
       </div>`));
       continue;
     }
     const cls = r.result === 'crit' ? 'crit' : (r.result === 'fear' ? 'fear' : 'hope');
-    const label = r.result === 'crit' ? 'Critique' : r.result === 'hope' ? 'Espoir' : 'Peur';
+    const label = r.result === 'crit' ? t('critHistory') : r.result === 'hope' ? t('hopeHistory') : t('fearHistory');
     histEl.appendChild(el(`<div class="hist-item">
       <span class="hi-out ${cls}">${esc(label)}</span>
-      <span class="hi-detail">${esc(r.label || 'Jet')}${r.difficulty ? ` (Diff. ${esc(r.difficulty)}${r.success !== undefined ? (r.success ? ' ✓' : ' ✗') : ''})` : ''} · Espoir d12:${esc(r.hope)} Peur d12:${esc(r.fear)}${r.mod ? ` mod:${r.mod > 0 ? '+' : ''}${esc(r.mod)}` : ''}${r.adv ? ` avantage d6:+${esc(r.adv)}` : ''}${r.dis ? ` désavantage d6:−${esc(r.dis)}` : ''}</span>
+      <span class="hi-detail">${esc(r.label || t('rollLabelShort'))}${r.difficulty ? ` (${t('gmDiffShort')}. ${esc(r.difficulty)}${r.success !== undefined ? (r.success ? ' ✓' : ' ✗') : ''})` : ''} · ${t('hope')} d12:${esc(r.hope)} ${t('fear')} d12:${esc(r.fear)}${r.mod ? ` mod:${r.mod > 0 ? '+' : ''}${esc(r.mod)}` : ''}${r.adv ? ` ${t('d3dAdv').toLowerCase()} d6:+${esc(r.adv)}` : ''}${r.dis ? ` ${t('d3dDisadv').toLowerCase()} d6:−${esc(r.dis)}` : ''}</span>
       <span class="hi-total">${esc(r.total)}</span>
     </div>`));
   }
@@ -123,7 +123,7 @@ export async function render(main, params) {
     const unlock = () => { btnRoll.dataset.rolling = ''; btnRoll.disabled = false; };
 
     let mod = 0;
-    let label = 'Jet d\'action';
+    let label = t('rollAction');
     let spentHope = false;
     let prevHope = c?.hope?.current ?? 0;
     if (ui.trait?.startsWith('exp')) {
@@ -141,7 +141,7 @@ export async function render(main, params) {
       spentHope = true;
       mod += e.mod; label = `✦ ${e.name}`;
     } else if (ui.trait && c) {
-      mod += effTraits[ui.trait] ?? c.traits[ui.trait]; label = `Jet de ${T.traits[ui.trait]}`;
+      mod += effTraits[ui.trait] ?? c.traits[ui.trait]; label = t('diceRollTrait', { trait: T.traits[ui.trait] });
     }
 
     /* UNIFICATION : jet de Dualité 3D (avec d6 3D avantage/désavantage si actif) */
@@ -163,12 +163,12 @@ export async function render(main, params) {
       const res = $('#roll-result', main);
       if (res) {
         const cls = r.result === 'crit' ? 'crit' : r.result;
-        const word = r.result === 'crit' ? '★ Succès critique' : r.result === 'hope' ? 'Avec Espoir' : 'Avec Peur';
+        const word = r.result === 'crit' ? t('diceCrit') : r.result === 'hope' ? t('d3dWithHope') : t('d3dWithFear');
         res.innerHTML = `
           <span class="total">${r.total}</span>
           <span class="outcome ${cls}">${word}</span>
-          ${r.adv ? `<span class="stat-chip">+${r.adv} Avantage</span>` : ''}
-          ${r.dis ? `<span class="stat-chip">−${r.dis} Désavantage</span>` : ''}`;
+          ${r.adv ? `<span class="stat-chip">+${r.adv} ${t('d3dAdv')}</span>` : ''}
+          ${r.dis ? `<span class="stat-chip">−${r.dis} ${t('d3dDisadv')}</span>` : ''}`;
         $('#val-hope', main).textContent = r.hope;
         $('#val-fear', main).textContent = r.fear;
       }

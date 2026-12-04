@@ -417,13 +417,13 @@ async function stepEquipment(body) {
     <p class="page-sub" style="margin-bottom:.7rem">Une arme à deux mains, ou une arme à une main + une arme secondaire. ${hasSpellcast ? 'Votre sous-classe donne accès aux armes magiques.' : 'Les armes magiques nécessitent un trait d’Incantation.'}</p>
     <div class="choice-grid" id="wgrid"></div>
     <div id="sec-block" style="display:${primary && primary.burden === 'oneHanded' ? 'block' : 'none'}">
-      <div class="section-title">Arme secondaire</div>
+      <div class="section-title">${t('createSecondaryWeapon')}</div>
       <div class="choice-grid" id="sgrid"></div>
     </div>
-    <div class="section-title">Armure</div>
+    <div class="section-title">${t('createArmor')}</div>
     <p class="page-sub" style="margin-bottom:.7rem">L'armure définit votre Valeur d'armure et vos seuils de dégâts (auxquels s'ajoute votre niveau).</p>
     <div class="choice-grid" id="agrid"></div>
-    <div class="section-title">Potion de départ (SRD 2.0)</div>
+    <div class="section-title">${t('createStartingPotion')}</div>
     <p class="page-sub" style="margin-bottom:.7rem">En plus de votre torche, 15 m de corde et fournitures de base, choisissez votre potion de départ :</p>
     <div class="choice-grid" id="pgrid">
       <button class="choice ${wiz.startingPotion !== 'stamina' ? 'selected' : ''}" data-pot="health">
@@ -598,14 +598,14 @@ async function stepIdentity(body) {
         <p class="page-sub" style="font-size:.72rem;margin:.3rem 0 0">Une transformation est un aspect optionnel de l'identité accordé par le MJ — elle ne compte pas dans votre kit. Consultez ses aptitudes dans le Compendium.</p>
       </div>
     </div>
-    <div class="section-title">Questions de background (${esc(cl.fr)})</div>
+    <div class="section-title">${esc(t('createBackgroundTitle', { name: cl.fr }))}</div>
     <p class="page-sub" style="margin-bottom:.8rem">Répondez à celles qui vous inspirent — c'est purement narratif, mais c'est ce qui donne vie à votre personnage.</p>
     <div class="card">
       ${cl.questions.map((q, i) => `
       <div class="field"><label>Question ${i + 1}</label>
         <textarea data-q="${i}" placeholder="${esc(q)}">${esc(wiz.answers[i] || '')}</textarea></div>`).join('')}
     </div>
-    <div class="section-title">Récapitulatif</div>
+    <div class="section-title">${t('createResume')}</div>
     <div class="card">
       <div class="cc-meta" style="gap:.4rem 1.2rem">
         <span>Classe : <b style="color:var(--golden)">${esc(cl.fr)}</b></span>

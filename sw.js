@@ -2,7 +2,7 @@
 const VERSION = 'daggerborne-v70';
 const CORE = [
   './', './index.html', './manifest.webmanifest',
-  './css/app.css', './css/sheet2.css', './css/dice-box.css', './js/app.js', './js/core.js',
+  './css/app.css', './css/sheet2.css', './css/dice-box.css', './js/app.js', './js/core.js', './js/character-migrate.js',
   './js/dice3d.js', './js/fab.js', './js/gmRules.js', './js/rules.js', './js/feat-parse.js', './js/en-ui.js', './js/i18n-dom.js',
   './js/vendor/dice-box.es.min.js', './js/vendor/world.offscreen.min.js',
   './js/vendor/world.onscreen.min.js', './js/vendor/world.none.min.js',

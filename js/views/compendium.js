@@ -108,7 +108,7 @@ export async function render(main, params) {
   main.classList.add('wide');
   main.innerHTML = `
   <div class="view">
-    <h1 class="page-title">Compendium</h1>
+    <h1 class="page-title">${t('compTitle')}</h1>
     <p class="page-sub">Toutes les données du SRD 2.0 en français — 210 cartes, 13 classes, 24 ascendances, 15 communautés, 24 formes bestiales, 246 objets, 400 armes, 85 armures et 264 adversaires.</p>
     <div class="search-bar">
       <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
@@ -336,7 +336,7 @@ async function listResults(main, seq = renderSeq) {
 }
 
 async function showDetail(main, raw, type) {
-  const back = el(`<div class="modal-back"></div>`);
+  const back = el(`<div class="modal-back" role="dialog" aria-modal="true"></div>`);
   const sheet = el(`<div class="modal-sheet"></div>`);
   const isCodex = CODEX_KINDS.has(type);
   if (isCodex) sheet.classList.add('dh-codex-modal');
@@ -497,7 +497,7 @@ async function showDetail(main, raw, type) {
     const st = getState();
     if (!st.characters.length) { toast('Créez d\'abord un personnage.'); return; }
     if (st.characters.length === 1) { addEntryToInventory(st.characters[0].id, raw, type); back.remove(); return; }
-    const pick = el(`<div class="modal-back"></div>`);
+    const pick = el(`<div class="modal-back" role="dialog" aria-modal="true"></div>`);
     const ps = el(`<div class="modal-sheet"><h3>${t('sheetAddToWhichChar')}</h3>
       ${st.characters.map(c => `<button class="choice" data-cid="${esc(c.id)}" style="margin-bottom:.5rem;width:100%"><span class="ch-name">${esc(c.name)}</span></button>`).join('')}
       <div class="modal-close-row"><button class="btn ghost small" id="p-close">Annuler</button></div></div>`);
@@ -532,7 +532,7 @@ async function showDetail(main, raw, type) {
     if (!st.characters.length) { toast('Créez d\'abord un personnage.'); return; }
     if (st.characters.length === 1) { addCard(st.characters[0].id, raw.id); back.remove(); return; }
     // choose char
-    const pick = el(`<div class="modal-back"></div>`);
+    const pick = el(`<div class="modal-back" role="dialog" aria-modal="true"></div>`);
     const ps = el(`<div class="modal-sheet"><h3>${t('sheetAddToWhichChar')}</h3>
       ${st.characters.map(c => `<button class="choice" data-cid="${esc(c.id)}" style="margin-bottom:.5rem;width:100%"><span class="ch-name">${esc(c.name)}</span></button>`).join('')}
       <div class="modal-close-row"><button class="btn ghost small" id="p-close">Annuler</button></div></div>`);

@@ -536,12 +536,16 @@ test('all views render cleanly with real SRD data and expose no formatting artif
     main.innerHTML = '';
     await views[name].render(main, null);
     assert.ok(main.innerHTML.length > 100, `Expected view "${name}" to render non-empty HTML`);
+    /* garde-fou : une interpolation oubliée dans une chaîne simple s'affiche
+       telle quelle ("${t('...')}") au lieu du libellé attendu. */
+    assert.ok(!main.innerHTML.includes('${'), `Vue "${name}" : interpolation de template non résolue`);
   }
 
   /* Sheet view + variable Beastform + negative Instinct companion + 6th experience */
   main.innerHTML = '';
   await views.sheet.render(main, 'pc-test');
   assert.ok(!main.innerHTML.includes('undefined'), 'sheet.js rendered "undefined"');
+  assert.ok(!main.innerHTML.includes('${'), 'sheet.js rendered an unresolved template interpolation');
   assert.ok(!main.innerHTML.includes('+-1'), 'sheet.js rendered "+-1" for negative instinct');
   assert.ok(!main.innerHTML.includes('1variable'), 'sheet.js rendered unresolved "variable" dice');
   assert.ok(main.innerHTML.includes('Sixième Sens'), 'Expected 6th experience to render on sheet');

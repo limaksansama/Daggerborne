@@ -14,11 +14,16 @@ const openEncDetails = new Set();
 let gmSeq = 0;
 
 const TYPES = ['bruiser', 'horde', 'leader', 'minion', 'ranged', 'skulk', 'social', 'solo', 'standard', 'support'];
-const TYPE_LABELS = {
-  bruiser: 'Bagarreur', horde: 'Horde', leader: 'Chef', minion: 'Sbire',
-  ranged: 'À distance', skulk: 'Rôdeur', social: 'Social', solo: 'Solo', standard: 'Standard', support: 'Soutien',
+/* Noms de types bilingues : ils restaient figés en français même en mode EN. */
+const TYPE_KEYS = {
+  bruiser: 'gmTypeBruiser', horde: 'gmTypeHorde', leader: 'gmTypeLeader', minion: 'gmTypeMinion',
+  ranged: 'gmTypeRanged', skulk: 'gmTypeSkulk', social: 'gmTypeSocial', solo: 'gmTypeSolo',
+  standard: 'gmTypeStandard', support: 'gmTypeSupport',
 };
+const typeLabel = (type) => (TYPE_KEYS[type] ? t(TYPE_KEYS[type]) : type);
 const ADV_CONDS = ['Vulnérable', 'Entravé', 'Caché', 'Empoisonné'];
+/* Libellé de l'onglet Affrontement, partagé par le rendu et la mise à jour live. */
+const encTabLabel = (n) => `${t('gmTabEncounter')}${n ? ` (${n})` : ''}`;
 
 export async function render(main, params) {
   const seq = ++gmSeq;
@@ -27,16 +32,16 @@ export async function render(main, params) {
 
   main.innerHTML = `
   <div class="view">
-    <h1 class="page-title">Outils du MJ</h1>
-    <p class="page-sub">Pool de Peur, comptes à rebours, tracker d'affrontement, bestiaire SRD 2.0, environnements et référence rapide des règles.</p>
+    <h1 class="page-title">${t('gmTitle')}</h1>
+    <p class="page-sub">${t('gmSub')}</p>
 
     <div class="filter-row" id="gm-tabs" style="margin:.8rem 0">
       ${[
-        ['fear', '⏳ Pool & comptes à rebours'],
-        ['encounter', `⚔ Affrontement${st.encounter?.active?.length ? ` (${st.encounter.active.length})` : ''}`],
-        ['bestiary', '💀 Bestiaire'],
-        ['environments', '🌳 Environnements'],
-        ['rules', '📜 Règles'],
+        ['fear', t('gmTabFear')],
+        ['encounter', encTabLabel(st.encounter?.active?.length || 0)],
+        ['bestiary', t('gmTabBestiary')],
+        ['environments', t('gmTabEnvironments')],
+        ['rules', t('gmTabRules')],
       ].map(([id, label]) => `<button class="filter-chip ${gmUi.tab === id ? 'active' : ''}" data-gmtab="${id}">${label}</button>`).join('')}
     </div>
     <div id="gm-body"></div>
@@ -48,7 +53,7 @@ export async function render(main, params) {
   }));
 
   const body = $('#gm-body', main);
-  if (gmUi.tab === 'fear') await drawFear(body, main, st);
+  if (gmUi.tab === 'fear') await drawFear(body, st);
   else if (gmUi.tab === 'encounter') await drawEncounter(body, main, st, seq);
   else if (gmUi.tab === 'bestiary') await drawBestiary(body, main, seq);
   else if (gmUi.tab === 'environments') await drawEnvironments(body, main, seq);
@@ -56,35 +61,35 @@ export async function render(main, params) {
 }
 
 /* ---------- Pool de Peur & comptes à rebours ---------- */
-async function drawFear(main, root, st) {
+async function drawFear(main, st) {
   main.innerHTML = `
-    <div class="section-title" style="margin-top:0">Pool de Peur</div>
+    <div class="section-title" style="margin-top:0">${t('gmFearPool')}</div>
     <div class="card">
       <div class="fear-pool" id="fear-pool"></div>
       <div style="display:flex;gap:.5rem;margin-top:.9rem;flex-wrap:wrap">
-        <button class="btn ghost small" id="fear-add">＋ Peur</button>
-        <button class="btn ghost small" id="fear-rem">− Peur</button>
+        <button class="btn ghost small" id="fear-add">${t('gmFearAdd')}</button>
+        <button class="btn ghost small" id="fear-rem">${t('gmFearRemove')}</button>
         <button class="btn ghost small" id="fear-reset">${t('gmReset')}</button>
       </div>
-      <p class="ch-desc" style="margin-top:.7rem;font-size:.78rem">Les jets avec Peur des joueurs vous donnent une Peur (max recommandé 12). Dépensez-la pour mettre en avant un adversaire (1 Peur) ou déclencher un acte de Peur.</p>
+      <p class="ch-desc" style="margin-top:.7rem;font-size:.78rem">${t('gmFearHint')}</p>
     </div>
 
     <div class="section-title">${t('gmCountdowns')}</div>
     <div id="cds"></div>
     <div class="card">
       <div style="display:flex;gap:.5rem;flex-wrap:wrap">
-        <input type="text" id="cd-new" placeholder="Nom (ex. : Le portail s'ouvre…)" style="flex:1;min-width:180px;background:var(--panel-3);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:.55rem .7rem">
+        <input type="text" id="cd-new" placeholder="${esc(t('gmCdNamePlaceholder'))}" style="flex:1;min-width:180px;background:var(--panel-3);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:.55rem .7rem">
         <select id="cd-max" style="background:var(--panel-3);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:.55rem">
           ${[3, 4, 5, 6, 8, 10, 12].map(n => `<option>${n}</option>`).join('')}
         </select>
-        <button class="btn small" id="cd-add">Ajouter</button>
+        <button class="btn small" id="cd-add">${t('gmAdd')}</button>
       </div>
     </div>
 
     <div class="section-title">${t('gmGmActs')}</div>
     <div class="card">
       <p class="ch-desc"><b style="color:var(--golden)">${t('gmSpotlight')}</b> — un adversaire agit immédiatement après la mise en avant d'un PJ.</p>
-      <p class="ch-desc" style="margin-top:.4rem"><b style="color:var(--golden)">Acte de Peur (1+ Peur)</b> — le MJ déclenche une feature de Peur d'un adversaire ou d'un environnement.</p>
+      <p class="ch-desc" style="margin-top:.4rem"><b style="color:var(--golden)">${t('gmFearAct')}</b> — ${t('gmFearActDesc')}</p>
       <p class="ch-desc" style="margin-top:.4rem"><b style="color:var(--golden)">${t('gmStandardAct')}</b> — n'importe quel adversaire agit une fois lorsque les projecteurs passent au MJ.</p>
     </div>`;
 
@@ -100,7 +105,7 @@ async function drawFear(main, root, st) {
     for (let i = 0; i < Math.max(st.fear, 12); i++) {
       const on = i < st.fear;
       html += `<button type="button" class="fear-pip ${on ? 'on' : ''}${i === 11 ? ' cap12' : ''}" data-fear="${i}"
-        aria-label="${on ? `Retirer la Peur ${i + 1}` : `Définir la Peur à ${i + 1}`}">
+        aria-label="${esc(t(on ? 'gmFearPipOff' : 'gmFearPipOn', { n: i + 1 }))}">
         <svg viewBox="0 0 36 42" focusable="false">
           <path class="hex-body" d="${HEX}"/>
           <path class="hex-inner" d="${HEX_IN}"/>
@@ -143,7 +148,7 @@ async function drawFear(main, root, st) {
       const cd = st.countdowns.find(x => x.id === p.dataset.cd);
       const i = +p.dataset.i;
       cd.value = (i < cd.value) ? i : i + 1;
-      if (cd.value >= cd.max) toast(`⏳ Compte à rebours terminé : « ${cd.name} » !`);
+      if (cd.value >= cd.max) toast(t('gmCountdownDone', { name: cd.name }));
       setState(() => {});
       drawCds();
     }));
@@ -181,23 +186,23 @@ async function drawEncounter(body, main, st, seq = gmSeq) {
     <div class="card">
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.7rem;margin-bottom:.7rem">
         <div style="display:flex;align-items:center;gap:.5rem">
-          <span class="li-name">Joueurs (PJ) :</span>
+          <span class="li-name">${t('gmPlayers')}</span>
           <button class="btn ghost small btn-pm" id="enc-pc-dec">−</button>
           <b style="color:var(--golden);font-size:1.1rem;min-width:1.6rem;text-align:center">${pcCount}</b>
           <button class="btn ghost small btn-pm" id="enc-pc-inc">+</button>
         </div>
         <div class="tag" style="font-size:.85rem;padding:.35rem .7rem;${spent > budget ? 'border-color:#d46868;color:#ffb4b4' : ''}">
-          Dépensés : <b>${spent}</b> / <b>${budget}</b> pts
+          ${t('gmSpentLabel')} : <b>${spent}</b> / <b>${budget}</b> ${t('gmPts')}
         </div>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:.45rem;font-size:.76rem">
         ${[
-          ['easier', '−1 Combat plus court/facile'],
-          ['twoSolos', '−2 ≥2 adversaires Solo'],
-          ['extraDmg', '−2 Dégâts adversaires +1d4/+2'],
-          ['lowerTier', '+1 Adversaire palier inférieur'],
-          ['noHeavy', '+1 Aucun Bagarreur/Horde/Chef/Solo'],
-          ['harder', '+2 Combat plus long/difficile'],
+          ['easier', t('gmAdjEasier')],
+          ['twoSolos', t('gmAdjTwoSolos')],
+          ['extraDmg', t('gmAdjExtraDmg')],
+          ['lowerTier', t('gmAdjLowerTier')],
+          ['noHeavy', t('gmAdjNoHeavy')],
+          ['harder', t('gmAdjHarder')],
         ].map(([k, lbl]) => `
           <label class="filter-chip ${adj[k] ? 'active' : ''}" style="cursor:pointer;display:inline-flex;align-items:center;gap:.35rem">
             <input type="checkbox" data-enc-adj="${k}" ${adj[k] ? 'checked' : ''} style="accent-color:var(--golden)"> ${lbl}
@@ -214,7 +219,7 @@ async function drawEncounter(body, main, st, seq = gmSeq) {
             `<option value="${esc(e.id)}" ${enc.environmentId === e.id ? 'selected' : ''}>P${e.tier} · ${esc(e.fr || e.en)}${e.difficulty ? ` (Diff ${e.difficulty})` : ''}</option>`
           ).join('')}
         </select>
-        ${activeEnv ? `<button class="btn ghost small" id="enc-env-clear">Retirer</button>` : ''}
+        ${activeEnv ? `<button class="btn ghost small" id="enc-env-clear">${t('gmRemoveFromEncounter')}</button>` : ''}
       </div>
       ${activeEnv ? `
         <div style="margin-top:.7rem;padding-top:.7rem;border-top:1px solid var(--border)">
@@ -225,24 +230,24 @@ async function drawEncounter(body, main, st, seq = gmSeq) {
             ${activeEnv.difficulty ? `<span class="tag">Diff. ${activeEnv.difficulty}</span>` : ''}
           </div>
           <p class="ch-desc" style="margin-top:.35rem">${esc(getLang() === 'en' ? (activeEnv.desc || activeEnv.descFr) : (activeEnv.descFr || activeEnv.desc))}</p>
-          ${(getLang() === 'en' ? activeEnv.impulses : activeEnv.impulsesFr) ? `<p class="ch-desc" style="margin-top:.3rem"><b style="color:var(--golden)">Impulsions :</b> ${esc(getLang() === 'en' ? activeEnv.impulses : (activeEnv.impulsesFr || activeEnv.impulses))}</p>` : ''}
-          <details style="margin-top:.45rem"><summary style="cursor:pointer;font-size:.8rem;color:var(--golden)">Aptitudes de l'environnement (${activeEnv.features.length})</summary>
+          ${(getLang() === 'en' ? activeEnv.impulses : activeEnv.impulsesFr) ? `<p class="ch-desc" style="margin-top:.3rem"><b style="color:var(--golden)">${t('gmImpulses')} :</b> ${esc(getLang() === 'en' ? activeEnv.impulses : (activeEnv.impulsesFr || activeEnv.impulses))}</p>` : ''}
+          <details style="margin-top:.45rem"><summary style="cursor:pointer;font-size:.8rem;color:var(--golden)">${esc(t('gmEnvFeatures', { n: activeEnv.features.length }))}</summary>
             <div style="margin-top:.45rem">${activeEnv.features.map(f => `<p class="ch-desc" style="margin-bottom:.4rem"><b>${esc(f.name)}</b> <span class="tag">${esc(f.kind)}</span> — ${esc(f.desc)}</p>`).join('')}</div>
           </details>
         </div>` : ''}
     </div>
 
-    <div class="section-title">Adversaires en jeu (${enc.active.length})</div>
+    <div class="section-title">${esc(t('gmActiveAdv', { n: enc.active.length }))}</div>
     <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:.8rem">
-      <button class="btn small" id="enc-pick-adv">＋ Ajouter depuis le Bestiaire</button>
-      <button class="btn ghost small" id="enc-add-custom">✎ Adversaire rapide</button>
-      ${enc.active.length ? '<button class="btn danger small" id="enc-clear">Vider la scène</button>' : ''}
+      <button class="btn small" id="enc-pick-adv">${t('gmAddFromBestiary')}</button>
+      <button class="btn ghost small" id="enc-add-custom">${t('gmQuickAdv')}</button>
+      ${enc.active.length ? `<button class="btn danger small" id="enc-clear">${t('gmClearScene')}</button>` : ''}
     </div>
     <div id="enc-list"></div>`;
 
   const listEl = $('#enc-list', body);
   if (!enc.active.length) {
-    listEl.innerHTML = '<div class="empty"><div class="e-title">Scène vide</div><div class="e-sub">Ajoutez des adversaires depuis le Bestiaire (ou ci-dessus) pour suivre leurs PV, Stress, états et lancer leurs jets d\'attaque/dégâts en 1 clic.</div></div>';
+    listEl.innerHTML = `<div class="empty"><div class="e-title">${esc(t('gmSceneEmpty'))}</div><div class="e-sub">${esc(t('gmSceneEmptySub'))}</div></div>`;
   } else {
     for (const inst of enc.active) {
       const def = inst.advId ? adversaries.find(a => a.id === inst.advId) : null;
@@ -260,12 +265,12 @@ async function drawEncounter(body, main, st, seq = gmSeq) {
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:.5rem;flex-wrap:wrap">
           <div>
             <span class="li-name">${esc(inst.name)}</span>
-            <span class="tag">${esc(TYPE_LABELS[inst.type] || inst.type)} (${inst.type === 'minion' ? `1 pt / groupe de ${esc(pcCount)}` : `${esc(cost)} pt${cost > 1 ? 's' : ''}`})</span>
+            <span class="tag">${esc(typeLabel(inst.type))} (${esc(inst.type === 'minion' ? t('gmMinionCost', { n: pcCount }) : t(cost > 1 ? 'gmPoints' : 'gmPoint', { n: cost }))})</span>
             ${defeated ? '<span class="tag" style="background:rgba(166,46,60,.3);border-color:#d46868;color:#ffb4b4">' + t('gmDefeated') + '</span>' : ''}
-            <div class="ms-meta" style="margin-top:.2rem">Diff ${esc(inst.difficulty ?? '—')} · Seuils ${esc(inst.major ?? '—')}/${esc(inst.severe ?? '—')}${atkFmt ? ` · ATQ ${esc(atkFmt)}` : ''}</div>
+            <div class="ms-meta" style="margin-top:.2rem">${t('gmDiffShort')} ${esc(inst.difficulty ?? '—')} · ${t('cmpThresholds')} ${esc(inst.major ?? '—')}/${esc(inst.severe ?? '—')}${atkFmt ? ` · ${t('gmAtkShort')} ${esc(atkFmt)}` : ''}</div>
           </div>
           <div style="display:flex;gap:.35rem;flex-wrap:wrap">
-            ${atkFmt ? `<button class="btn small" data-enc-atk="${safeUid}" title="${t('gmAtkRoll20')}">⚔ ATQ ${esc(atkFmt)}</button>` : ''}
+            ${atkFmt ? `<button class="btn small" data-enc-atk="${safeUid}" title="${t('gmAtkRoll20')}">⚔ ${t('gmAtkShort')} ${esc(atkFmt)}</button>` : ''}
             ${atkBadge}
             <button class="icon-btn" style="width:32px;height:32px" data-enc-del="${safeUid}" title="Retirer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
           </div>
@@ -274,7 +279,7 @@ async function drawEncounter(body, main, st, seq = gmSeq) {
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.6rem;margin-top:.65rem">
           <div>
             <div style="display:flex;justify-content:space-between;align-items:center;font-size:.75rem;color:var(--text-dim);margin-bottom:.25rem">
-              <span>PV marqués : <b style="color:var(--golden)">${esc(inst.hpMarked)}</b> / ${esc(inst.hpMax)}</span>
+              <span>${t('gmHpMarked')} : <b style="color:var(--golden)">${esc(inst.hpMarked)}</b> / ${esc(inst.hpMax)}</span>
               <span style="display:inline-flex;gap:.3rem"><button class="btn ghost small btn-pm" data-enc-hp="${safeUid}:-1">−</button><button class="btn ghost small btn-pm" data-enc-hp="${safeUid}:1">+</button></span>
             </div>
             <div class="pip-track">${Array.from({ length: Math.min(20, Math.max(1, inst.hpMax)) }, (_, i) => `<span class="pip ${i < inst.hpMarked ? 'on' : ''}" data-enc-hppip="${safeUid}:${i}"></span>`).join('')}</div>
@@ -282,7 +287,7 @@ async function drawEncounter(body, main, st, seq = gmSeq) {
           ${inst.stressMax > 0 ? `
           <div>
             <div style="display:flex;justify-content:space-between;align-items:center;font-size:.75rem;color:var(--text-dim);margin-bottom:.25rem">
-              <span>Stress : <b style="color:var(--golden)">${esc(inst.stressMarked)}</b> / ${esc(inst.stressMax)}</span>
+              <span>${t('stress')} : <b style="color:var(--golden)">${esc(inst.stressMarked)}</b> / ${esc(inst.stressMax)}</span>
               <span style="display:inline-flex;gap:.3rem"><button class="btn ghost small btn-pm" data-enc-st="${safeUid}:-1">−</button><button class="btn ghost small btn-pm" data-enc-st="${safeUid}:1">+</button></span>
             </div>
             <div class="pip-track">${Array.from({ length: Math.min(12, inst.stressMax) }, (_, i) => `<span class="pip ${i < inst.stressMarked ? 'on stress' : ''}" data-enc-stpip="${safeUid}:${i}"></span>`).join('')}</div>
@@ -298,7 +303,7 @@ async function drawEncounter(body, main, st, seq = gmSeq) {
 
         ${def?.features?.length ? `
           <details style="margin-top:.55rem" data-enc-det="${safeUid}" ${openEncDetails.has(inst.uid) ? 'open' : ''}>
-            <summary style="cursor:pointer;font-size:.76rem;color:var(--text-faint)">Bloc de statistiques &amp; aptitudes (${def.features.length})</summary>
+            <summary style="cursor:pointer;font-size:.76rem;color:var(--text-faint)">${esc(t('gmStatblock', { n: def.features.length }))}</summary>
             <div style="margin-top:.4rem">
               ${def.motives ? `<p class="ch-desc" style="font-size:.78rem"><b style="color:var(--golden)">${t('gmMotives')}</b> ${esc(def.motives)}</p>` : ''}
               ${def.features.map(f => `<p class="ch-desc" style="font-size:.78rem;margin-top:.3rem"><b>${esc(f.name)}</b> <span class="tag">${esc(f.kind)}</span> — ${esc(f.desc)}</p>`).join('')}
@@ -392,15 +397,15 @@ async function drawEncounter(body, main, st, seq = gmSeq) {
     if (!it) return;
     const bonus = parseInt(it.atkBonus, 10) || 0;
     const note = bonus ? `1d20${bonus >= 0 ? '+' + bonus : bonus}` : '1d20';
-    rollDice(note, { label: `Attaque — ${it.name}${it.atkName ? ' (' + it.atkName + ')' : ''}` });
+    rollDice(note, { label: `${t('d3dAttackLabel', { name: it.name })}${it.atkName ? ' (' + it.atkName + ')' : ''}` });
   }));
   $$('[data-enc-dmg]', body).forEach(b => b.addEventListener('click', () => {
     const it = st.encounter.active.find(x => x.uid === b.dataset.encDmg);
     if (!it || !it.atkDamage) return;
     const raw = String(it.atkDamage).replace(/\s+/g, '');
     const terms = raw.match(/[+-]?(?:\d*d\d+|\d+)/gi);
-    if (!terms || !terms.some(x => /d/i.test(x))) { toast(`Notation non lançable : ${it.atkDamage}`); return; }
-    rollDice(terms.join('').replace(/^\+/, ''), { label: `Dégâts — ${it.name}` });
+    if (!terms || !terms.some(x => /d/i.test(x))) { toast(t('gmNotRollable', { x: it.atkDamage })); return; }
+    rollDice(terms.join('').replace(/^\+/, ''), { label: t('d3dDamageLabel', { name: it.name }) });
   }));
 }
 
@@ -428,34 +433,34 @@ function addAdversaryToEncounter(a) {
       conditions: [],
     });
   });
-  toast(`⚔ « ${displayName} » ajouté à l'affrontement.`);
+  toast(t('gmAdvAdded', { name: displayName }));
 }
 
 function openCustomAdversaryModal(onDone) {
-  const back = el(`<div class="modal-back"></div>`);
+  const back = el(`<div class="modal-back" role="dialog" aria-modal="true"></div>`);
   const sheet = el(`<div class="modal-sheet"></div>`);
   back.appendChild(sheet);
   document.body.appendChild(back);
   back.addEventListener('click', (e) => { if (e.target === back) back.remove(); });
   sheet.innerHTML = `
     <h3>${t('gmNewQuickAdv')}</h3>
-    <div class="field"><label>Nom *</label><input type="text" id="ca-name" placeholder="Ex. : Bandit du col"></div>
+    <div class="field"><label>${t('gmName')}</label><input type="text" id="ca-name" placeholder="${esc(t('gmNamePlaceholder'))}"></div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:.6rem">
-      <div class="field"><label>Type</label>
+      <div class="field"><label>${t('gmType')}</label>
         <select id="ca-type" style="background:var(--panel-3);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:.5rem;width:100%">
-          ${TYPES.map(t => `<option value="${t}" ${t === 'standard' ? 'selected' : ''}>${TYPE_LABELS[t]}</option>`).join('')}
+          ${TYPES.map(kind => `<option value="${kind}" ${kind === 'standard' ? 'selected' : ''}>${esc(typeLabel(kind))}</option>`).join('')}
         </select></div>
       <div class="field"><label>${t('sheetDifficulty')}</label><input type="number" id="ca-diff" value="12" min="1" max="30"></div>
       <div class="field"><label>${t('gmHpMax')}</label><input type="number" id="ca-hp" value="5" min="1" max="40"></div>
       <div class="field"><label>${t('gmStressMax')}</label><input type="number" id="ca-st" value="3" min="0" max="20"></div>
       <div class="field"><label>${t('sheetThM')}</label><input type="number" id="ca-maj" value="7" min="1" max="50"></div>
       <div class="field"><label>${t('sheetTh')}</label><input type="number" id="ca-sev" value="14" min="1" max="80"></div>
-      <div class="field"><label>Bonus ATQ</label><input type="number" id="ca-atk" value="2" min="-5" max="20"></div>
+      <div class="field"><label>${t('gmAtkBonus')}</label><input type="number" id="ca-atk" value="2" min="-5" max="20"></div>
       <div class="field"><label>${t('gmDmgEx')}</label><input type="text" id="ca-dmg" value="1d8+2"></div>
     </div>
     <div style="display:flex;gap:.5rem;justify-content:flex-end;margin-top:.7rem">
-      <button class="btn ghost small" id="ca-cancel">Annuler</button>
-      <button class="btn small" id="ca-ok">Ajouter</button>
+      <button class="btn ghost small" id="ca-cancel">${t('cancel')}</button>
+      <button class="btn small" id="ca-ok">${t('gmAdd')}</button>
     </div>`;
   $('#ca-cancel', sheet).addEventListener('click', () => back.remove());
   $('#ca-ok', sheet).addEventListener('click', () => {
@@ -493,15 +498,15 @@ async function drawBestiary(body, main, seq = gmSeq) {
   body.innerHTML = `
     <div class="search-bar" style="margin-bottom:.6rem">
       <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
-      <input type="text" id="gm-q" placeholder="Rechercher un adversaire…" value="${esc(gmUi.q)}">
+      <input type="text" id="gm-q" placeholder="${esc(t('gmSearchAdv'))}" value="${esc(gmUi.q)}">
     </div>
     <div class="filter-row" style="margin-bottom:.4rem">
       <button class="filter-chip ${gmUi.tier === null ? 'active' : ''}" data-btier="">${t('sheetAllTiers')}</button>
-      ${[1, 2, 3, 4].map(t => `<button class="filter-chip ${gmUi.tier === t ? 'active' : ''}" data-btier="${t}">Palier ${t}</button>`).join('')}
+      ${[1, 2, 3, 4].map(n => `<button class="filter-chip ${gmUi.tier === n ? 'active' : ''}" data-btier="${n}">${esc(t('gmTier', { n }))}</button>`).join('')}
     </div>
     <div class="filter-row" style="margin-bottom:.8rem">
-      <button class="filter-chip ${gmUi.type === null ? 'active' : ''}" data-btype="">Tous types</button>
-      ${TYPES.map(t => `<button class="filter-chip ${gmUi.type === t ? 'active' : ''}" data-btype="${t}">${TYPE_LABELS[t]}</button>`).join('')}
+      <button class="filter-chip ${gmUi.type === null ? 'active' : ''}" data-btype="">${t('gmAllTypes')}</button>
+      ${TYPES.map(kind => `<button class="filter-chip ${gmUi.type === kind ? 'active' : ''}" data-btype="${kind}">${esc(typeLabel(kind))}</button>`).join('')}
     </div>
     <p class="page-sub" id="gm-adv-count"></p>
     <div id="gm-adv-list"></div>`;
@@ -510,24 +515,24 @@ async function drawBestiary(body, main, seq = gmSeq) {
     const list = all
       .filter(a => (!gmUi.tier || a.tier === gmUi.tier) && (!gmUi.type || a.type === gmUi.type))
       .filter(a => !gmUi.q || ((a.fr || '') + ' ' + a.en + ' ' + a.desc).toLowerCase().includes(gmUi.q));
-    $('#gm-adv-count', body).textContent = `${list.length} adversaire(s) — SRD 2.0 · cliquez pour déplier ou ajouter à l'affrontement`;
+    $('#gm-adv-count', body).textContent = `${list.length} ${t('gmAdversariesCount')}`;
     const advList = $('#gm-adv-list', body);
     advList.innerHTML = '';
     for (const a of list) {
       const atkFmt = formatAtkBonus(a.atkBonus);
       const box = el(`<details class="rules-block adv-block">
-        <summary><b>${esc(getLang() === 'en' ? a.en : (a.fr || a.en))}</b> <span class="tag">${TYPE_LABELS[a.type] || a.type}</span> <span class="ms-meta" style="display:inline">${T.tiers[a.tier]} · Diff ${a.difficulty ?? '—'} · PV ${a.hp ?? '—'} · Stress ${a.stress ?? '—'}</span></summary>
+        <summary><b>${esc(getLang() === 'en' ? a.en : (a.fr || a.en))}</b> <span class="tag">${esc(typeLabel(a.type))}</span> <span class="ms-meta" style="display:inline">${T.tiers[a.tier]} · ${t('gmDiffShort')} ${a.difficulty ?? '—'} · ${t('hitPoints')} ${a.hp ?? '—'} · ${t('stress')} ${a.stress ?? '—'}</span></summary>
         <div style="display:flex;gap:.5rem;margin-bottom:.55rem;flex-wrap:wrap">
           <button class="btn small" data-add-enc="${a.id}">${t('gmAddEnc')}</button>
-          ${atkFmt ? `<button class="btn ghost small" data-adv-atk="${a.id}">🎲 ATQ ${esc(atkFmt)}</button>` : ''}
+          ${atkFmt ? `<button class="btn ghost small" data-adv-atk="${a.id}">🎲 ${t('gmAtkShort')} ${esc(atkFmt)}</button>` : ''}
         </div>
         <div class="statblock">
-          <div class="sb-row"><span class="sb-k">PV</span><span class="sb-v">${a.hp ?? '—'}</span><span class="sb-k">Stress</span><span class="sb-v">${a.stress ?? '—'}</span><span class="sb-k">${t('cmpThresholds')}</span><span class="sb-v">${a.major ?? '—'} / ${a.severe ?? '—'}</span>${a.horde ? `<span class="sb-k">Horde</span><span class="sb-v">${a.horde}/PV</span>` : ''}</div>
-          ${a.atkName ? `<div class="sb-row"><span class="sb-k">ATQ</span><span class="sb-v">${esc(atkFmt || '—')}</span><span class="sb-k">Attaque</span><span class="sb-v">${esc(a.atkName)} (${esc(a.atkRange)})</span><span class="sb-k">Dégâts</span><span class="sb-v">${esc(a.atkDamage || '—')}</span></div>` : ''}
-          ${a.experience ? `<div class="sb-row"><span class="sb-k">Expérience</span><span class="sb-v">${esc(a.experience)}</span></div>` : ''}
+          <div class="sb-row"><span class="sb-k">${t('hitPoints')}</span><span class="sb-v">${a.hp ?? '—'}</span><span class="sb-k">${t('stress')}</span><span class="sb-v">${a.stress ?? '—'}</span><span class="sb-k">${t('cmpThresholds')}</span><span class="sb-v">${a.major ?? '—'} / ${a.severe ?? '—'}</span>${a.horde ? `<span class="sb-k">${t('gmHorde')}</span><span class="sb-v">${a.horde}/${t('hitPoints')}</span>` : ''}</div>
+          ${a.atkName ? `<div class="sb-row"><span class="sb-k">${t('gmAtkShort')}</span><span class="sb-v">${esc(atkFmt || '—')}</span><span class="sb-k">${t('sheetAttack')}</span><span class="sb-v">${esc(a.atkName)} (${esc(a.atkRange)})</span><span class="sb-k">${t('sheetDamage')}</span><span class="sb-v">${esc(a.atkDamage || '—')}</span></div>` : ''}
+          ${a.experience ? `<div class="sb-row"><span class="sb-k">${t('sheetExperience')}</span><span class="sb-v">${esc(a.experience)}</span></div>` : ''}
         </div>
         <p class="ch-desc">${esc(a.desc)}</p>
-        ${a.motives ? `<p class="ch-desc"><b style="color:var(--golden)">Motivations &amp; tactiques :</b> ${esc(a.motives)}</p>` : ''}
+        ${a.motives ? `<p class="ch-desc"><b style="color:var(--golden)">${t('sheetMotives')} :</b> ${esc(a.motives)}</p>` : ''}
         <div class="section-title" style="margin-top:.6rem">${t('sheetFeatures')}</div>
         ${a.features.map(f => `<p class="ch-desc" style="margin-bottom:.5rem"><b>${esc(f.name)}</b> <span class="tag">${esc(f.kind)}</span> — ${esc(f.desc)}</p>`).join('')}
       </details>`);
@@ -538,14 +543,14 @@ async function drawBestiary(body, main, seq = gmSeq) {
       if (a) {
         addAdversaryToEncounter(a);
         const encTab = $('[data-gmtab="encounter"]', main);
-        if (encTab) encTab.textContent = `⚔ Affrontement (${getState().encounter.active.length})`;
+        if (encTab) encTab.textContent = encTabLabel(getState().encounter.active.length);
       }
     }));
     $$('[data-adv-atk]', advList).forEach(b => b.addEventListener('click', () => {
       const a = all.find(x => x.id === b.dataset.advAtk);
       if (!a) return;
       const bonus = parseInt(a.atkBonus, 10) || 0;
-      rollDice(bonus ? `1d20${bonus >= 0 ? '+' + bonus : bonus}` : '1d20', { label: `Attaque — ${getLang() === 'en' ? a.en : (a.fr || a.en)}` });
+      rollDice(bonus ? `1d20${bonus >= 0 ? '+' + bonus : bonus}` : '1d20', { label: t('d3dAttackLabel', { name: getLang() === 'en' ? a.en : (a.fr || a.en) }) });
     }));
   };
   renderList();
@@ -571,11 +576,11 @@ async function drawEnvironments(body, main, seq = gmSeq) {
   body.innerHTML = `
     <div class="search-bar" style="margin-bottom:.6rem">
       <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
-      <input type="text" id="gm-env-q" placeholder="Rechercher un environnement…" value="${esc(gmUi.envQ)}">
+      <input type="text" id="gm-env-q" placeholder="${esc(t('gmSearchEnv'))}" value="${esc(gmUi.envQ)}">
     </div>
     <div class="filter-row" style="margin-bottom:.8rem">
       <button class="filter-chip ${gmUi.envTier === null ? 'active' : ''}" data-etier="">${t('sheetAllTiers')}</button>
-      ${[1, 2, 3, 4].map(t => `<button class="filter-chip ${gmUi.envTier === t ? 'active' : ''}" data-etier="${t}">Palier ${t}</button>`).join('')}
+      ${[1, 2, 3, 4].map(n => `<button class="filter-chip ${gmUi.envTier === n ? 'active' : ''}" data-etier="${n}">${esc(t('gmTier', { n }))}</button>`).join('')}
     </div>
     <p class="page-sub" id="gm-env-count"></p>
     <div id="gm-env-list"></div>`;
@@ -584,18 +589,18 @@ async function drawEnvironments(body, main, seq = gmSeq) {
     const list = all
       .filter(e => (!gmUi.envTier || e.tier === gmUi.envTier))
       .filter(e => !gmUi.envQ || ((e.fr || '') + ' ' + e.en + ' ' + (e.descFr || '') + ' ' + e.desc).toLowerCase().includes(gmUi.envQ));
-    $('#gm-env-count', body).textContent = `${list.length} environnement(s) — SRD 2.0`;
+    $('#gm-env-count', body).textContent = `${list.length} ${t('gmEnvironmentsCount')}`;
     const envList = $('#gm-env-list', body);
     envList.innerHTML = '';
     for (const e of list) {
       const box = el(`<details class="rules-block adv-block">
-        <summary><b>${esc(e.fr || e.en)}</b>${e.fr ? ` <span class="ms-meta" style="display:inline">(${esc(e.en)})</span>` : ''} <span class="tag">${esc(e.category)}</span> <span class="ms-meta" style="display:inline">${T.tiers[e.tier]}${e.difficulty ? ' · Difficulté ' + e.difficulty : ''}</span></summary>
+        <summary><b>${esc(e.fr || e.en)}</b>${e.fr ? ` <span class="ms-meta" style="display:inline">(${esc(e.en)})</span>` : ''} <span class="tag">${esc(e.category)}</span> <span class="ms-meta" style="display:inline">${T.tiers[e.tier]}${e.difficulty ? ' · ' + t('gmDifficulty') + ' ' + e.difficulty : ''}</span></summary>
         <div style="margin-bottom:.55rem">
           <button class="btn small" data-set-env="${e.id}">${t('gmActivateEnv')}</button>
         </div>
         <p class="ch-desc">${esc(getLang() === 'en' ? (e.desc || e.descFr) : (e.descFr || e.desc))}</p>
-        ${(getLang() === 'en' ? e.impulses : e.impulsesFr) ? `<p class="ch-desc"><b style="color:var(--golden)">Impulsions :</b> ${esc(getLang() === 'en' ? e.impulses : (e.impulsesFr || e.impulses))}</p>` : ''}
-        ${e.adversaries ? `<p class="ch-desc"><b style="color:var(--golden)">Adversaires potentiels :</b> ${esc(e.adversaries)}</p>` : ''}
+        ${(getLang() === 'en' ? e.impulses : e.impulsesFr) ? `<p class="ch-desc"><b style="color:var(--golden)">${t('gmImpulses')} :</b> ${esc(getLang() === 'en' ? e.impulses : (e.impulsesFr || e.impulses))}</p>` : ''}
+        ${e.adversaries ? `<p class="ch-desc"><b style="color:var(--golden)">${t('gmPotentialAdv')} :</b> ${esc(e.adversaries)}</p>` : ''}
         <div class="section-title" style="margin-top:.6rem">${t('sheetFeatures')}</div>
         ${e.features.map(f => `<p class="ch-desc" style="margin-bottom:.5rem"><b>${esc(f.name)}</b> <span class="tag">${esc(f.kind)}</span> — ${esc(f.desc)}</p>`).join('')}
       </details>`);
@@ -605,7 +610,7 @@ async function drawEnvironments(body, main, seq = gmSeq) {
       const e = all.find(x => x.id === b.dataset.setEnv);
       if (!e) return;
       setState(s => { s.encounter = s.encounter || { pcCount: 4, adj: {}, active: [], environmentId: null }; s.encounter.environmentId = e.id; });
-      toast(`🌳 Environnement « ${e.fr || e.en} » activé pour l'affrontement.`);
+      toast(t('gmEnvActivated', { name: e.fr || e.en }));
     }));
   };
   renderList();
