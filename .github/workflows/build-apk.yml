@@ -53,15 +53,60 @@ jobs:
       - name: Sync web app into Android project
         run: npx cap sync android
 
-      - name: Build debug APK
+      # Signature : renseigner les quatre secrets du dépôt (Settings -> Secrets
+      # and variables -> Actions). Sans eux — fork, pull request externe — le
+      # script bascule automatiquement sur un APK de debug non signé.
+      #   ANDROID_KEYSTORE_BASE64    : keystore .jks/.keystore encodé en base64
+      #   ANDROID_KEYSTORE_PASSWORD  : mot de passe du keystore
+      #   ANDROID_KEY_ALIAS          : alias de la clé
+      #   ANDROID_KEY_PASSWORD       : mot de passe de la clé
+      # Génération d'un keystore de release (une seule fois, à conserver hors du
+      # dépôt — le perdre rend les mises à jour impossibles) :
+      #   keytool -genkeypair -v -keystore daggerborne-release.jks \
+      #     -alias daggerborne -keyalg RSA -keysize 2048 -validity 10000
+      #   base64 -w0 daggerborne-release.jks   # -> ANDROID_KEYSTORE_BASE64
+      - name: Configure version and signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: node scripts/android-configure.mjs
+
+      - name: Build APK
+        env:
+          DH_KEYSTORE_PATH: ${{ runner.temp }}/daggerborne-release.keystore
+          DH_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          DH_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          DH_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           chmod +x android/gradlew
-          cd android && ./gradlew assembleDebug --no-daemon
+          cd android && ./gradlew "$DH_APK_TASK" --no-daemon
+
+      # Un APK « release » non signé porterait le mauvais nom : on vérifie
+      # explicitement la signature produite avant de publier l'artefact.
+      - name: Verify APK signature
+        run: |
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          if [ ! -f "$APK" ]; then
+            echo "Pas d'APK release (build de debug, secrets absents) — rien à vérifier."
+            exit 0
+          fi
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)
+          "$BUILD_TOOLS/apksigner" verify --print-certs "$APK"
+
+      # Nom de fichier explicite (version + type de build) pour que l'APK
+      # téléchargé depuis l'artefact s'identifie sans l'ouvrir.
+      - name: Collect APK
+        run: |
+          mkdir -p dist-apk
+          cp "$DH_APK_PATH" "dist-apk/daggerborne-${DH_VERSION}-${DH_APK_TASK#assemble}.apk"
+          ls -l dist-apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v6
         with:
-          name: daggerborne-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: daggerborne-apk-run${{ github.run_number }}
+          path: dist-apk/*.apk
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30

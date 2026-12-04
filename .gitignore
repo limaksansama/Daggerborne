@@ -8,3 +8,6 @@ coverage/
 !.env.example
 .DS_Store
 *.log
+# Keystore de signature Android : ne jamais committer (perte = plus de mises à jour)
+*.jks
+*.keystore
