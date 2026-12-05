@@ -5,6 +5,35 @@ Toutes les modifications notables de **Daggerborne** sont documentées dans ce f
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 La version de référence du projet est celle de `package.json` (`0.8.0-BETA`).
 
+## [0.8.1-BETA] — 5 décembre 2026
+
+### Ajouté — icône Android & publication des releases
+
+- **Icône de l'application Android depuis le dépôt (`scripts/android-icons.mjs`)** : `assets/icons/icon-only.png` remplace le logo Capacitor dans l'APK — toutes les densités (`mipmap-mdpi` 48 px à `mipmap-xxxhdpi` 192 px), icône ronde et icône adaptative Android 8+ (fond plein `#0a0c19`, premier plan détouré dans la zone sûre). Le projet `android/` étant régénéré à chaque build, la génération est rejouée par le workflow.
+- **Release GitHub automatique** : pousser un tag `v*` construit l'APK puis crée la release avec l'APK en pièce jointe, les notes étant reprises de la section correspondante de ce journal.
+- **Bouton « Remplacer » à l'import de fiche** (`#imp-replace`) : choix explicite entre fusionner et écraser la fiche existante, au lieu d'un écrasement implicite.
+- **Module `js/character-migrate.js`** : migration des fiches extraite de `sheet.js` (2719 → 2431 lignes), règles de compatibilité inchangées.
+- **Test de cohérence de version** : `js/app.js` doit afficher la version de `package.json`, pour qu'une release ne puisse plus partir avec un numéro périmé.
+
+### Corrigé — stockage, dés et interface anglaise
+
+- **Écritures IndexedDB fiabilisées (`js/core.js`)** : connexion mémoïsée et écritures coalescées, afin que des sauvegardes rapprochées ne puissent plus arriver dans le désordre.
+- **Valeurs des dés (`js/dice3d.js`)** : `safeValue()` et `localNoteHtml()` affichent le résultat réellement tiré au lieu d'un « — » qui contredisait les dés 3D.
+- **Accessibilité des modales et des toasts** : `role="dialog"`, `aria-modal`, piège de focus, et `role="status"` sur les notifications.
+- **Interface EN complétée** : écran MJ, bannières de dés, montée de niveau, fiche, création, compendium et réglages (titres, onglets, boutons, toasts). Les textes FR restent inchangés et verrouillés par les tests.
+
+### Corrigé — déploiement Cloudflare
+
+- **`express` de retour en `dependencies`** : le build tourne avec `NODE_ENV=production` ; hors des dépendances de production, `server.js` ne démarrait plus, `npm run build` échouait et le site restait sur le déploiement précédent.
+- **`bun.lock` régénéré** après le retrait des dépendances PDF : `bun install --frozen-lockfile` refuse un `package.json` plus récent que le lockfile, ce qui bloquait l'installation côté Cloudflare.
+- **Cache `daggerborne-v72`** (`?v=72` dans `index.html`) pour que les clients encore en v71 récupèrent les nouveaux fichiers.
+
+### Technique & vérifications
+
+- **Version** : `v.0.8.1-BETA` ; cache `daggerborne-v72` (`?v=72`).
+- **Vérifications** : `npm run lint` OK (`22` fichiers JS), `npm test` OK (`63` tests), `bun install --frozen-lockfile` OK, `npm run build` OK en dépendances de production.
+- **APK** : `assembleRelease` signé par les secrets du dépôt (repli debug sans keystore), `versionName` issu de `package.json`, `versionCode` issu du numéro de run, `apksigner verify` avant publication de l'artefact.
+
 ## [0.8.0-BETA] — 24 novembre 2026
 
 ### Conformité SRD 2.0, DPCGL & Licences
