@@ -121,15 +121,26 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      # Release publiée uniquement sur un tag : les poussées sur main ne
-      # produisent qu'un artefact. Les notes sont la section du CHANGELOG
-      # correspondant à la version du tag, pour qu'il n'y ait qu'une source.
+      # Publie la release de la version en cours, tag comprise : un tag « v* »
+      # publie ce tag, et une poussée sur main publie la version de
+      # package.json dès qu'elle change. Les notes sont la section du
+      # CHANGELOG correspondante, pour qu'il n'y ait qu'une seule source.
+      # Le tag n'est pas poussé à la main : c'est cette étape qui le crée.
       - name: Publish GitHub release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION="$(node -p "require('./package.json').version")"
+          fi
+          TAG="v$(printf '%s' "$VERSION" | tr '[:upper:]' '[:lower:]')"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG déjà publiée : rien à faire."
+            exit 0
+          fi
           awk -v v="$VERSION" 'index(tolower($0), "## [" tolower(v) "]") == 1 { inside = 1; next }
             inside && /^## \[/ { exit }
             inside { print }' CHANGELOG.md > release-notes.md
@@ -137,7 +148,7 @@ jobs:
             echo "Section « $VERSION » absente de CHANGELOG.md : release annulée."
             exit 1
           fi
-          gh release create "$GITHUB_REF_NAME" dist-apk/*.apk \
-            --title "Daggerborne $GITHUB_REF_NAME" \
+          gh release create "$TAG" dist-apk/*.apk \
+            --title "Daggerborne $TAG" \
             --notes-file release-notes.md \
-            --verify-tag
+            --target "$GITHUB_SHA"
