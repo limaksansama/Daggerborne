@@ -46,12 +46,19 @@ jobs:
           mkdir -p www
           cp index.html manifest.webmanifest sw.js www/
           cp -R assets css js data www/
+          # Sources de l'icône Android : elles servent au build, pas au contenu embarqué.
+          rm -f www/assets/icons/icon-only.png www/assets/icons/icon-foreground.png www/assets/icons/icon-background.png
 
       - name: Create Android project
         run: npx cap add android
 
       - name: Sync web app into Android project
         run: npx cap sync android
+
+      # Remplace le logo Capacitor par l'icône du dépôt (assets/icons/icon-only.png) :
+      # toutes les densités + l'icône adaptative Android 8+.
+      - name: Generate app icon
+        run: node scripts/android-icons.mjs
 
       # Signature : renseigner les quatre secrets du dépôt (Settings -> Secrets
       # and variables -> Actions). Sans eux — fork, pull request externe — le
