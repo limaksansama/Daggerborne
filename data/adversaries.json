@@ -205,7 +205,7 @@
         "name": "Instinct de survie",
         "nameEn": "Survival Instinct",
         "kind": "Réaction",
-        "desc": "Lorsque le Ruffian marque la moitié de ses PV, lancez un d6. Sur un résultat de 4 ou plus, le Ruffian fuit la scène. Sinon, vous gagnez une Peur. 98 Daggerheart SRD"
+        "desc": "Lorsque le Ruffian marque la moitié de ses PV, lancez un d6. Sur un résultat de 4 ou plus, le Ruffian fuit la scène. Sinon, vous gagnez une Peur."
       }
     ],
     "fr": "Voyou ordinaire"
@@ -410,7 +410,7 @@
         "name": "Bombardement en piqué",
         "nameEn": "Dive Bomb",
         "kind": "Action",
-        "desc": "Marquez un Stress pour lancer une attaque standard contre une cible depuis le dessus. Le Faucon obtient un bonus de +2 aux jets d'attaque et de dégâts. 100 Daggerheart SRD"
+        "desc": "Marquez un Stress pour lancer une attaque standard contre une cible depuis le dessus. Le Faucon obtient un bonus de +2 aux jets d'attaque et de dégâts."
       }
     ],
     "fr": "Faucon"
@@ -620,7 +620,7 @@
         "name": "Par en Haut",
         "nameEn": "From Above",
         "kind": "Passif",
-        "desc": "Lorsque le Brigand réussit une attaque standard depuis au-dessus d'une cible, il inflige 1d10+1 dégâts physiques au lieu de ses dégâts standard. 102 Daggerheart SRD"
+        "desc": "Lorsque le Brigand réussit une attaque standard depuis au-dessus d'une cible, il inflige 1d10+1 dégâts physiques au lieu de ses dégâts standard."
       }
     ],
     "fr": "Couteau sinueux"
@@ -854,7 +854,7 @@
         "name": "Élan",
         "nameEn": "Momentum",
         "kind": "Réaction",
-        "desc": "Lorsque l'Élémental réussit une attaque contre un PJ, vous gagnez une Peur. 104 Daggerheart SRD"
+        "desc": "Lorsque l'Élémental réussit une attaque contre un PJ, vous gagnez une Peur."
       }
     ],
     "fr": "Élémentaire du chaos mineur"
@@ -930,7 +930,7 @@
         "name": "Coup de fléau",
         "nameEn": "Flail Swipe",
         "kind": "Action",
-        "desc": "Marquez un Stress pour lancer une attaque contre toutes les cibles devant le Troll à portée très proche. Les cibles contre lesquelles le Troll réussit subissent 2d8+2 dégâts physiques. Troll de montagne enragé - Évolution : Le Troll perd ses caractéristiques « Armure volée » et « Coup de fléau », puis gagne un bonus de +1 à sa Difficulté. De plus, il acquiert la caractéristique « Double balayage » et remplace « Crâne de fléau » par l'attaque standard suivante : Balayage de griffes : Portée très proche | 1d10+3 phy"
+        "desc": "Marquez un Stress pour lancer une attaque contre toutes les cibles devant le Troll à portée très proche. Les cibles contre lesquelles le Troll réussit subissent 2d8+2 dégâts physiques. Troll de montagne enragé - Évolution : Le Troll perd ses caractéristiques « Armure volée » et « Coup de fléau », puis gagne un bonus de +1 à sa Difficulté. De plus, il acquiert la caractéristique « Double balayage » et remplace « Crâne de fléau » par l'attaque standard suivante : Balayage de griffes : Portée très proche | 1d10+3 physiques"
       },
       {
         "name": "Double Balayage",
@@ -1468,7 +1468,7 @@
         "name": "Élan",
         "nameEn": "Momentum",
         "kind": "Réaction",
-        "desc": "Lorsque le Lame de Sort réussit une attaque contre un PJ, vous gagnez un point de Peur. 110 Daggerheart SRD"
+        "desc": "Lorsque le Lame de Sort réussit une attaque contre un PJ, vous gagnez un point de Peur."
       }
     ],
     "fr": "Lamesort"
@@ -1673,7 +1673,7 @@
         "name": "Élan",
         "nameEn": "Momentum",
         "kind": "Réaction",
-        "desc": "Quand la Dryade réussit une attaque contre un PJ, vous gagnez une Peur. 112 Daggerheart SRD"
+        "desc": "Quand la Dryade réussit une attaque contre un PJ, vous gagnez une Peur."
       }
     ],
     "fr": "Jeune dryade"
@@ -1872,7 +1872,7 @@
         "name": "Fumigation",
         "nameEn": "Fumigation",
         "kind": "Action",
-        "desc": "Lâchez une bombe fumigène qui remplit l'air à portée proche de fumée, provoquant le vertige de toutes les cibles dans cette zone. Les cibles vertigineuses ont désavantage pour leur prochain jet d'action, puis effacent la condition. 114 Daggerheart SRD"
+        "desc": "Lâchez une bombe fumigène qui remplit l'air à portée proche de fumée, provoquant le vertige de toutes les cibles dans cette zone. Les cibles vertigineuses ont désavantage pour leur prochain jet d'action, puis effacent la condition."
       }
     ],
     "fr": "Assassin empoisonneur"
@@ -2077,7 +2077,7 @@
         "name": "Attaque de groupe",
         "nameEn": "Group Attack",
         "kind": "Action",
-        "desc": "Dépensez un Peur pour choisir une cible et placer tous les Conscrits à portée proche d'eux sous les projecteurs. Ces Sbires se déplacent à portée de mêlée de la cible et effectuent un jet d'attack partagé. En cas de succès, ils infligent chacun 6 dégâts physiques. Combinez ces dégâts. 116 Daggerheart SRD"
+        "desc": "Dépensez un Peur pour choisir une cible et placer tous les Conscrits à portée proche d'eux sous les projecteurs. Ces Sbires se déplacent à portée de mêlée de la cible et effectuent un jet d'attack partagé. En cas de succès, ils infligent chacun 6 dégâts physiques. Combinez ces dégâts."
       }
     ],
     "fr": "Conscrit"
@@ -2305,7 +2305,7 @@
         "name": "Loyauté du vassal",
         "nameEn": "Vassal’s Loyalty",
         "kind": "Réaction",
-        "desc": "Quand le Soldat est à portée très proche d'un chevalier ou d'un autre noble qui subirait des dégâts, vous pouvez marquer un Stress pour vous déplacer à sa portée de mêlée et subir les dégâts à sa place. 118 Daggerheart SRD"
+        "desc": "Quand le Soldat est à portée très proche d'un chevalier ou d'un autre noble qui subirait des dégâts, vous pouvez marquer un Stress pour vous déplacer à sa portée de mêlée et subir les dégâts à sa place."
       }
     ],
     "fr": "Soldat d’élite"
@@ -2522,7 +2522,7 @@
         "name": "Cri terrifiant",
         "nameEn": "Dread Honk",
         "kind": "Action",
-        "desc": "Dépenser une Peur pour que l'Ours canard lance un cri d'oie terrifiant et déchirant. Chaque PJ à portée proche doit effectuer un jet de réaction de Présence. Les cibles qui échouent doivent marquer un Stress, s'éloigner de l'Ours canard à portée éloignée et devenir Vulnérables jusqu'à ce que l'Ours canard leur inflige des dégâts. Les cibles qui réussissent doivent marquer un Stress ou s'éloigner de l'Ours canard à portée éloignée. 120 Daggerheart SRD"
+        "desc": "Dépenser une Peur pour que l'Ours canard lance un cri d'oie terrifiant et déchirant. Chaque PJ à portée proche doit effectuer un jet de réaction de Présence. Les cibles qui échouent doivent marquer un Stress, s'éloigner de l'Ours canard à portée éloignée et devenir Vulnérables jusqu'à ce que l'Ours canard leur inflige des dégâts. Les cibles qui réussissent doivent marquer un Stress ou s'éloigner de l'Ours canard à portée éloignée."
       }
     ],
     "fr": "Ours-oie"
@@ -2686,7 +2686,7 @@
         "name": "Attaque de groupe",
         "nameEn": "Group Attack",
         "kind": "Action",
-        "desc": "Dépensez une Peur pour choisir une cible et placer sous les projecteurs tous les Recrues Géants à portée proche d'elle. Ces Sbires se déplacent en portée de mêlée de la cible et font un jet d'attack partagé. En cas de succès, ils infligent chacun 5 dégâts physiques. Combinez ces dégâts. 122 Daggerheart SRD"
+        "desc": "Dépensez une Peur pour choisir une cible et placer sous les projecteurs tous les Recrues Géants à portée proche d'elle. Ces Sbires se déplacent en portée de mêlée de la cible et font un jet d'attack partagé. En cas de succès, ils infligent chacun 5 dégâts physiques. Combinez ces dégâts."
       }
     ],
     "fr": "Géant recrue"
@@ -2886,7 +2886,7 @@
         "name": "Sacrifice spirituel",
         "nameEn": "Spiritual Sacrifice",
         "kind": "Réaction",
-        "desc": "Lorsque le Chanteur d'Esprits subirait des dégâts tout en étant à portée très proche d'un Esprit Guahalan, vous pouvez dépenser une Peur pour sacrifier l'Esprit Guahalan et annuler les dégâts. 124 Daggerheart SRD"
+        "desc": "Lorsque le Chanteur d'Esprits subirait des dégâts tout en étant à portée très proche d'un Esprit Guahalan, vous pouvez dépenser une Peur pour sacrifier l'Esprit Guahalan et annuler les dégâts."
       }
     ],
     "fr": "Chantre des esprits guahalan"
@@ -3091,7 +3091,7 @@
         "name": "Cornage",
         "nameEn": "Gore",
         "kind": "Action",
-        "desc": "Effectuez une attaque contre une cible à portée très proche, déplaçant le Minotaure à portée de mêlée de celle-ci. En cas de succès, infligez 2d8 dégâts directs physiques. 126 Daggerheart SRD"
+        "desc": "Effectuez une attaque contre une cible à portée très proche, déplaçant le Minotaure à portée de mêlée de celle-ci. En cas de succès, infligez 2d8 dégâts directs physiques."
       }
     ],
     "fr": "Minotaure démolisseur"
@@ -3284,7 +3284,7 @@
         "name": "Élan",
         "nameEn": "Momentum",
         "kind": "Réaction",
-        "desc": "Lorsque le Capitain réussit une attaque contre un PJ, vous gagnez une Peur. 128 Daggerheart SRD"
+        "desc": "Lorsque le Capitain réussit une attaque contre un PJ, vous gagnez une Peur."
       }
     ],
     "fr": "Spectral"
@@ -3472,7 +3472,7 @@
         "name": "Mot dérangeant",
         "nameEn": "Vexing Word",
         "kind": "Réaction",
-        "desc": "Après qu'un PJ ait effectué un jet, vous pouvez marquer un Stress pour l'obliger à relancer. Cette capacité ne peut pas être utilisée si le PJ réussit de manière critique. 130 Daggerheart SRD"
+        "desc": "Après qu'un PJ ait effectué un jet, vous pouvez marquer un Stress pour l'obliger à relancer. Cette capacité ne peut pas être utilisée si le PJ réussit de manière critique."
       }
     ],
     "fr": "Valdenhax"
@@ -3825,7 +3825,7 @@
         "name": "Sang et Âmes",
         "nameEn": "Blood and Souls",
         "kind": "Réaction",
-        "desc": "Compte à rebours (Boucle 6). Activez la première fois qu'une attaque est effectuée à portée de vue du Démon. Il décompte quand un PJ effectue une action violente. Quand il se déclenche, convoquez 1d4 Démons mineurs, qui apparaissent à portée proche. 134 Daggerheart SRD"
+        "desc": "Compte à rebours (Boucle 6). Activez la première fois qu'une attaque est effectuée à portée de vue du Démon. Il décompte quand un PJ effectue une action violente. Quand il se déclenche, convoquez 1d4 Démons mineurs, qui apparaissent à portée proche."
       }
     ],
     "fr": "Démon de la fureur"
@@ -5706,7 +5706,7 @@
         "name": "Opportuniste de talent",
         "nameEn": "Skilled Opportunist",
         "kind": "Réaction",
-        "desc": "Quand un autre adversaire inflige des dégâts à une cible à portée très proche du Zombi, vous pouvez dépenser une Peur pour ajouter les dégâts de l’attaque standard du Zombi au jet de dégâts de l’autre adversaire. Utiliser les environnements Un environnement représente tout ce qui se trouve dans la scène et n’est ni un PJ ni un adversaire, il regroupe donc l’espace physique, les PNJ d’arrière-plan et les forces naturelles. Tout comme les adversaires, chaque environnement dispose d’un bloc de stats indiquant des outils pour affecter les PJ et la scène. Ces blocs de stats ne se limitent pas au combat, vous pouvez utiliser un environnement pour améliorer n’importe quelle scène, de l’intrigue d’un gala aux dangers de ruines croulantes. Les environnements et les adversaires sont conçus pour interagir et se soutenir, aussi bien d’un point de vue mécanique que narratif. Les PJ et les adversaires sont sous le feu des projecteurs, mais l’environnement peut représenter un danger issu du monde en lui-même ou des personnages d’arrière-plan qui n’ont pas besoin d’un bloc de stats complet. Dans cette section, nous vous expliquons comment utiliser le bloc de stats de chaque environnement tandis que la section « Blocs de stats des environnements » vous offre des exemples d’environnement regroupés par palier pour représenter leur niveau de menace global. Les environnements sont conçus pour être pratiques et inspirants et non immuables et normatifs. Ils servent à organiser et préparer vos idées pour les scènes importantes. Vous pouvez personnaliser un environnement pour qu’il corresponde aux personnages et aux événements de votre jeu : vous pouvez par exemple modifier l’environnement Cour impériale en environnement Fête d’anniversaire de la reine ou créer un bloc de stats pour un Soulèvement des rebelles basé sur les aptitudes de l’environnement Bataille rangée. Et si vous n’avez pas envie d’utiliser un système semblable à celui des adversaires pour gérer l’environnement, vous pouvez ignorer totalement ces blocs de stats : Daggerheart est tout aussi appréciable sans eux."
+        "desc": "Quand un autre adversaire inflige des dégâts à une cible à portée très proche du Zombi, vous pouvez dépenser une Peur pour ajouter les dégâts de l’attaque standard du Zombi au jet de dégâts de l’autre adversaire."
       }
     ],
     "fr": "Zombi perfectionné"
@@ -5741,7 +5741,7 @@
         "name": "Pierre des présages",
         "nameEn": "Stone of Omens",
         "kind": "Passif",
-        "desc": "Cette créature renferme une pierre qui annonce, selon sa couleur, la bonne ou la mauvaise fortune. Un PJ qui fouille la dépouille de cette créature trouve la pierre et effectue un jet de destin. Sur un résultat pair, le PJ gagne un nombre d’Espoirs égal à la moitié du résultat, qu’il peut répartir à sa guise entre les PJ. Sur un résultat impair, vous gagnez un nombre de Peurs égal à la moitié du résultat. "
+        "desc": "Cette créature renferme une pierre qui annonce, selon sa couleur, la bonne ou la mauvaise fortune. Un PJ qui fouille la dépouille de cette créature trouve la pierre et effectue un jet de destin. Sur un résultat pair, le PJ gagne un nombre d’Espoirs égal à la moitié du résultat, qu’il peut répartir à sa guise entre les PJ. Sur un résultat impair, vous gagnez un nombre de Peurs égal à la moitié du résultat."
       },
       {
         "name": "Fléau des archers",

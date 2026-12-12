@@ -1,5 +1,5 @@
 /* Daggerborne — no-build ES modules PWA (FR) */
-import { sanitizeCharacter, isPlainObject, stripUnsafeKeys, sanitizeId } from './rules.js';
+import { sanitizeCharacter, isPlainObject, stripUnsafeKeys, sanitizeId, isPermanentVaultCard } from './rules.js';
 
 export const MAX_CHAR_IMPORT_BYTES = 2 * 1024 * 1024;
 export const MAX_BACKUP_IMPORT_BYTES = 10 * 1024 * 1024;
@@ -486,7 +486,7 @@ export function newCharacter(base) {
     name: '', pronouns: '', portrait: '', ancestry: null, community: null,
     mixedAncestry: null,
     classId: null, subclassId: null,
-    heritage: '', subclassText: '', transformation: '',
+    heritage: '', subclassText: '', transformation: '', transformationId: '',
     traits: { agility: 0, strength: 0, finesse: 0, instinct: 0, presence: 0, knowledge: 0 },
     experiences: [{ name: '', mod: 2 }, { name: '', mod: 2 }, { name: '', mod: 2 }, { name: '', mod: 2 }, { name: '', mod: 2 }],
     hp: { max: 6, current: 6, active: 6, unlocked: 0 },
@@ -497,7 +497,7 @@ export function newCharacter(base) {
     evasion: 10,
     level: 1, proficiency: 1,
     traitMarks: [], subcardTaken: {}, subcardCount: 0, tierUses: {},
-    multiclassed: false, extraDomains: [],
+    multiclassed: false, multiclassTier: null, multiclassClassId: null, multiclassSubclassId: null, multiclassSpellcastTrait: null, extraDomains: [],
     conditions: [],
     beastform: null,
     companion: null,
@@ -526,11 +526,16 @@ export function saveChar(c) {
   save();
 }
 
-/* Fix 3 — limite de 5 cartes en main : ajoute une carte en respectant la règle.
+/* Fix 3 — limite dynamique de cartes en main (5 par défaut, ou 4 avec Harmonisée) + caveau permanent (Vitalité).
    Retourne true si la carte est entrée en main, false si elle part au caveau. */
-export function addToHand(c, cardId) {
+export function addToHand(c, cardId, maxHand = 5) {
+  if (isPermanentVaultCard(cardId)) {
+    c.domainCards.push({ cardId, inHand: false });
+    return false;
+  }
   const inHand = c.domainCards.filter(x => x.inHand).length;
-  const toHand = inHand < 5;
+  const cap = Math.max(1, Number(maxHand) || 5);
+  const toHand = inHand < cap;
   c.domainCards.push({ cardId, inHand: toHand });
   return toHand;
 }

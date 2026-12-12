@@ -89,14 +89,15 @@ self.addEventListener('fetch', (e) => {
         throw err;
       }
     }
-    const cachedExact = await cache.match(e.request);
+    const cacheKey = `${url.origin}${url.pathname}`;
+    const cachedExact = await cache.match(e.request, { ignoreSearch: true });
     if (cachedExact) {
-      fetch(e.request).then(r => { if (r.ok) cache.put(e.request, r.clone()); }).catch(() => {});
+      fetch(e.request).then(r => { if (r.ok) cache.put(cacheKey, r.clone()); }).catch(() => {});
       return cachedExact;
     }
     try {
       const r = await fetch(e.request);
-      if (r.ok) cache.put(e.request, r.clone());
+      if (r.ok) cache.put(cacheKey, r.clone());
       return r;
     } catch (err) {
       const cachedLoose = await cache.match(e.request, { ignoreSearch: true });

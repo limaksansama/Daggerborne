@@ -12,6 +12,9 @@ import {
   nextDieStep,
   multiclassDomainCap,
   calcThresholds,
+  calcThresholdsDetail,
+  armorThresholdBonus,
+  equipmentPenalty,
   classifyDamage,
   computeDamageApplication,
   parseDiceNotation,
@@ -19,8 +22,22 @@ import {
   calcEncounterBudget,
   calcEncounterSpent,
   sanitizeCharacter,
+  unlockedSubclassFeatures,
+  calcArmorScore,
+  hasAncestryAbility,
+  BARE_BONES_CARD_ID,
+  VITALITY_CARD_ID,
+  isPermanentVaultCard,
+  hasBareBonesActive,
+  computeEquipmentModifiers,
+  resolveWeaponCombatStats,
+  calcMaxLoadout,
+  calcCompanionStats,
+  hasSpellcast,
+  resolveSpellcastValue,
+  resolveBeastform,
 } from '../js/rules.js';
-import { newCharacter } from '../js/core.js';
+import { newCharacter, addToHand } from '../js/core.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const readJson = (rel) => JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
@@ -286,7 +303,6 @@ test('Every local asset listed in sw.js exists on disk', () => {
 });
 
 /* ---- armorThresholdBonus : features d'armure SRD 2.0 accordant des bonus de seuils ---- */
-import { armorThresholdBonus } from '../js/rules.js';
 
 test('armorThresholdBonus: Enchantée (Mage Robes) = trait d\'Incantation', () => {
   const r = armorThresholdBonus({ feature: 'Enchantée : Bonus aux seuils de dégâts égal à votre trait d\'Incantation.', spellcastValue: 2, tier: 1, armorMax: 0, armorUsed: 0 });
@@ -419,4 +435,322 @@ test('sanitizeCharacter: liste blanche supprime les clés inconnues et préserve
   assert.equal(out.armorCard.customStats, true);
   assert.equal(out.armorCard.customFeature, true);
 });
+
+test('equipmentPenalty: handles EN Bulky, FR Massive, Heavy, Very Heavy, and Cumbersome', () => {
+  const enBulky = equipmentPenalty(['Bulky: −1 to Evasion; when you take Severe damage, you must mark a Stress.']);
+  assert.equal(enBulky.evasion, -1);
+
+  const frMassive = equipmentPenalty(['Massive : −1 en Évasion ; lorsque vous subissez des dégâts Graves, marquez 1 Stress.']);
+  assert.equal(frMassive.evasion, -1);
+
+  const combo = equipmentPenalty([
+    'Very Heavy: −2 to Evasion; −1 to Agility',
+    'Encombrante : −1 en Finesse.',
+  ]);
+  assert.equal(combo.evasion, -2);
+  assert.equal(combo.agility, -1);
+  assert.equal(combo.finesse, -1);
+});
+
+test('armorThresholdBonus & calcThresholds: negative Spellcast trait, multiclass Spellcast, and equipped-only gearPenalty', () => {
+  const neg = armorThresholdBonus({
+    feature: 'Enchanted: Gain a bonus to your damage thresholds equal to your Spellcast trait.',
+    spellcastValue: -1,
+    tier: 1,
+  });
+  assert.equal(neg.bonus, -1);
+
+  const subclasses = [
+    { id: 'sub-wiz', classId: 'cl-wiz', spellcastTrait: 'knowledge' },
+    { id: 'sub-war', classId: 'cl-war', spellcastTrait: null },
+  ];
+  const charNeg = {
+    level: 2,
+    subclassId: 'sub-wiz',
+    traits: { knowledge: -1, agility: 0, strength: 0, finesse: 0, instinct: 0, presence: 0 },
+    armorCard: { baseScore: 3, baseMajor: 5, baseSevere: 11, feature: 'Enchanted: Gain a bonus to your damage thresholds equal to your Spellcast trait.' },
+    armorSlots: { used: 0 },
+    thresholds: { bonus: 1 },
+    weapons: [],
+  };
+  assert.deepEqual(calcThresholds(charNeg, { subclasses }), { major: 7, severe: 13 });
+
+  /* Warrior (no Spellcast) multiclassed into Wizard (+2 Knowledge), with unequipped Cumbersome weapon ignored */
+  const charMc = {
+    level: 5,
+    subclassId: 'sub-war',
+    multiclassed: true,
+    multiclassClassId: 'cl-wiz',
+    traits: { knowledge: 2, agility: 0, strength: 2, finesse: 1, instinct: 0, presence: 0 },
+    armorCard: { baseScore: 4, baseMajor: 7, baseSevere: 17, feature: 'Enchantée : Bonus aux seuils de dégâts égal à votre trait d\'Incantation.' },
+    armorSlots: { used: 0 },
+    thresholds: { bonus: 0 },
+    weapons: [
+      { state: 'active', primary: false, secondary: false, feature: 'Cumbersome: −1 to Finesse' },
+    ],
+  };
+  const detail = calcThresholdsDetail(charMc, { subclasses });
+  assert.equal(detail.autoBonus, 2);
+  assert.equal(detail.major, 14);
+  assert.equal(detail.severe, 24);
+});
+
+test('unlockedSubclassFeatures groups multi-feature subclasses by rank across cards 1..3', () => {
+  const subclasses = readJson('data/subclasses.json');
+  const stalwart = subclasses.find(s => s.id === 'rKRxFBlkbh9cDK8K'); // [2, 2, 2]
+  const nightwalker = subclasses.find(s => s.id === 'h161OSIK24Up4qNd'); // [1, 2, 2]
+  const renewal = subclasses.find(s => s.id === 'xp0XMjYT85Q7E90o'); // [2, 2, 1]
+  const beastbound = subclasses.find(s => s.id === 'TIUsIlTS1WkK5vr2'); // [1, 2, 2]
+  assert.ok(stalwart && nightwalker && renewal && beastbound);
+
+  assert.equal(unlockedSubclassFeatures(stalwart, 1).length, 2);
+  assert.equal(unlockedSubclassFeatures(stalwart, 2).length, 4);
+  assert.equal(unlockedSubclassFeatures(stalwart, 3).length, 6);
+  assert.deepEqual(unlockedSubclassFeatures(stalwart, 3).map(f => f.rankIndex), [0, 0, 1, 1, 2, 2]);
+
+  assert.equal(unlockedSubclassFeatures(nightwalker, 1).length, 1);
+  assert.equal(unlockedSubclassFeatures(nightwalker, 2).length, 3);
+  assert.equal(unlockedSubclassFeatures(nightwalker, 3).length, 5);
+  assert.deepEqual(unlockedSubclassFeatures(nightwalker, 3).map(f => f.rankIndex), [0, 1, 1, 2, 2]);
+
+  assert.equal(unlockedSubclassFeatures(renewal, 1).length, 2);
+  assert.equal(unlockedSubclassFeatures(renewal, 2).length, 4);
+  assert.equal(unlockedSubclassFeatures(renewal, 3).length, 5);
+  assert.deepEqual(unlockedSubclassFeatures(renewal, 3).map(f => f.rankIndex), [0, 0, 1, 1, 2]);
+
+  assert.equal(unlockedSubclassFeatures(beastbound, 1).length, 1);
+  assert.equal(unlockedSubclassFeatures(beastbound, 2).length, 3);
+  assert.equal(unlockedSubclassFeatures(beastbound, 3).length, 5);
+});
+
+test('Galapa Shell and Earthkin Stoneskin apply dynamic armor score and threshold bonuses', () => {
+  const ancestriesFr = readJson('data/ancestries.json');
+  const ancestriesEn = readJson('data/en/ancestries.json');
+  const galapa = ancestriesFr.find(a => a.id === 'eZNG5Iv0yfbHs5CO');
+  const earthkinEn = ancestriesEn.find(a => a.id === 'UfSkmzJu8trnSbJW');
+  assert.ok(galapa && earthkinEn);
+
+  /* Pure Galapa at proficiency 3 (+3 thresholds) */
+  const galapaChar = {
+    level: 5,
+    proficiency: 3,
+    ancestry: { id: galapa.id, fr: galapa.fr, abilities: galapa.abilities },
+    armorCard: { baseScore: 3, baseMajor: 7, baseSevere: 15, feature: '' },
+    armorSlots: { used: 0 },
+    thresholds: { bonus: 0 },
+  };
+  assert.equal(hasAncestryAbility(galapaChar, 'Shell', 'Carapace'), true);
+  assert.equal(calcArmorScore(galapaChar), 3);
+  const gDetail = calcThresholdsDetail(galapaChar);
+  assert.equal(gDetail.autoBonus, 3);
+  assert.equal(gDetail.major, 15);
+  assert.equal(gDetail.severe, 23);
+
+  /* Mixed Earthkin (Stoneskin ability) with Splintering & Reinforced armor interaction */
+  const stoneskinAb = earthkinEn.abilities.find(ab => ab.en === 'Stoneskin' || ab.fr === 'Stoneskin');
+  assert.ok(stoneskinAb);
+  const earthkinSplinter = {
+    level: 2,
+    proficiency: 1,
+    ancestry: { id: 'mix', fr: 'Mixed', abilities: [stoneskinAb] },
+    armorCard: {
+      baseScore: 3,
+      baseMajor: 5,
+      baseSevere: 11,
+      feature: 'Splintering: Gain a bonus to your damage thresholds equal to your unmarked Armor Slots.',
+    },
+    armorSlots: { used: 1 },
+    thresholds: { bonus: 0 },
+  };
+  /* Base armor 3 + Stoneskin 1 = 4 score -> 3 unmarked slots -> +3 Splintering + 1 Stoneskin = +4 autoBonus */
+  assert.equal(calcArmorScore(earthkinSplinter), 4);
+  const eDetail = calcThresholdsDetail(earthkinSplinter);
+  assert.equal(eDetail.autoBonus, 4);
+  assert.equal(eDetail.major, 11);
+  assert.equal(eDetail.severe, 17);
+
+  /* Reinforced triggers on last slot (used === 4 with Stoneskin, not 3) */
+  const earthkinReinforced = {
+    ...earthkinSplinter,
+    armorCard: {
+      baseScore: 3,
+      baseMajor: 5,
+      baseSevere: 11,
+      feature: "Renforcée : Lorsque vous cochez votre dernier emplacement d'armure, augmentez vos seuils de dégâts de +2.",
+    },
+    armorSlots: { used: 3 },
+  };
+  assert.equal(calcThresholdsDetail(earthkinReinforced).autoBonus, 1);
+  earthkinReinforced.armorSlots.used = 4;
+  assert.equal(calcThresholdsDetail(earthkinReinforced).autoBonus, 3);
+});
+
+test('sanitizeCharacter preserves multiclassTier and transformationId', () => {
+  const out = sanitizeCharacter({
+    name: 'Vex',
+    multiclassTier: '3',
+    transformationId: 'vampire',
+  }, newCharacter());
+  assert.equal(out.multiclassTier, 3);
+  assert.equal(out.transformationId, 'vampire');
+
+  const invalidMc = sanitizeCharacter({ multiclassTier: 1 }, newCharacter());
+  assert.equal(invalidMc.multiclassTier, 2);
+  assert.equal(sanitizeCharacter({}, newCharacter()).multiclassTier, null);
+});
+
+test('batch 4 rules: Bare Bones, Vitality permanent vault, and Attuned loadout cap', () => {
+  /* Bare Bones active & unarmored across Tiers 1..4 */
+  const c = newCharacter({
+    level: 5, // Tier 3 -> 13/31
+    traits: { strength: 2, agility: 0, finesse: 0, instinct: 0, presence: 0, knowledge: 0 },
+    domainCards: [{ cardId: BARE_BONES_CARD_ID, inHand: true }],
+  });
+  assert.equal(hasBareBonesActive(c), true);
+  assert.equal(calcArmorScore(c), 5); // 3 + Strength(2)
+  const bbT3 = calcThresholdsDetail(c);
+  assert.equal(bbT3.bareBones, true);
+  assert.equal(bbT3.baseMajor, 13);
+  assert.equal(bbT3.baseSevere, 31);
+  assert.equal(bbT3.major, 18); // 13 + level 5
+  assert.equal(bbT3.severe, 36); // 31 + level 5
+
+  /* Wearing armor disables Bare Bones override */
+  c.armorId = 'some-armor';
+  c.armorCard = { compendiumId: 'some-armor', name: 'Gambeson', baseScore: 3, baseMajor: 5, baseSevere: 11, feature: '' };
+  assert.equal(calcArmorScore(c), 3);
+  assert.equal(calcThresholdsDetail(c).bareBones, false);
+
+  /* Vitality permanently vaulted even when hand has room */
+  assert.equal(isPermanentVaultCard(VITALITY_CARD_ID), true);
+  const vitChar = newCharacter({ domainCards: [] });
+  assert.equal(addToHand(vitChar, VITALITY_CARD_ID, 5), false);
+  assert.deepEqual(vitChar.domainCards, [{ cardId: VITALITY_CARD_ID, inHand: false }]);
+
+  /* Attuned armor reduces max loadout hand from 5 to 4 */
+  const attunedChar = newCharacter({
+    armorId: 'att',
+    armorCard: { compendiumId: 'att', name: 'Rune-Forged', baseScore: 4, baseMajor: 8, baseSevere: 18, feature: 'Attuned', modifiers: { maxHandDelta: -1, thresholdTierBonus: true } },
+    domainCards: [
+      { cardId: 'c1', inHand: true },
+      { cardId: 'c2', inHand: true },
+      { cardId: 'c3', inHand: true },
+      { cardId: 'c4', inHand: true },
+    ],
+  });
+  assert.equal(calcMaxLoadout(attunedChar), 4);
+  assert.equal(addToHand(attunedChar, 'c5', calcMaxLoadout(attunedChar)), false);
+  assert.equal(attunedChar.domainCards.find(d => d.cardId === 'c5').inHand, false);
+});
+
+test('batch 4 rules: structured weapon/armor modifiers & Pompous/Reliable/Double Duty/Bonded/Sharpwing', () => {
+  const c = newCharacter({
+    level: 4,
+    traits: { agility: 2, strength: 1, finesse: 0, instinct: 0, presence: 1, knowledge: 0 },
+    armorId: 'arm-gilded',
+    armorCard: {
+      compendiumId: 'arm-gilded',
+      name: 'Gilded Armor',
+      baseScore: 4,
+      baseMajor: 7,
+      baseSevere: 16,
+      feature: 'Gilded: +1 Presence',
+      modifiers: { traits: { presence: 1 }, evasion: 1 },
+    },
+    weapons: [
+      {
+        uid: 'wp1', name: 'Broadblade', trait: 'agility', range: 'Mêlée', dice: 'd8', dmgBonus: 2, dmgType: 'phy',
+        modifiers: { attackBonus: 1, damageLevelBonus: true, damageAgilityBonus: true },
+        hands: 'one', state: 'active', primary: true, secondary: false,
+      },
+      {
+        uid: 'ws1', name: 'Tower Shield', trait: 'strength', range: 'Mêlée', dice: 'd4', dmgBonus: 0, dmgType: 'phy',
+        modifiers: { armorScore: 2, evasion: -1, primaryMeleeDamage: 1, primaryAttackBonus: 1 },
+        hands: 'one', state: 'active', primary: false, secondary: true,
+      },
+      {
+        uid: 'wpomp', name: 'Pompous Blade', trait: 'presence', range: 'Mêlée', dice: 'd8', dmgBonus: 0, dmgType: 'phy',
+        modifiers: { maxPresence: 0 },
+        hands: 'one', state: 'active', primary: false, secondary: false,
+      },
+    ],
+  });
+  const mods = computeEquipmentModifiers(c);
+  assert.equal(mods.evasion, 0); // +1 armor - 1 shield
+  assert.equal(mods.traits.presence, 1);
+  assert.equal(calcArmorScore(c, { equipMods: mods }), 6); // 4 base + 2 shield
+
+  const wpStats = resolveWeaponCombatStats(c, c.weapons[0], { equipMods: mods });
+  // Agility 2 + Reliable(1) + secondary primaryAttackBonus(1) = +4
+  assert.equal(wpStats.totalAtkMod, 4);
+  // dmgBonus 2 + Bonded(level 4) + Sharpwing(Agility 2) + Double Duty primaryMeleeDamage(1) = 9
+  assert.equal(wpStats.totalDmgBonus, 9);
+  assert.equal(wpStats.pompousBlocked, false);
+
+  const pompStats = resolveWeaponCombatStats(c, c.weapons[2], { equipMods: mods });
+  assert.equal(pompStats.pompousBlocked, true); // effective presence is 1+1 = 2 > 0
+});
+
+test('batch 4 rules: companion stats start at 1 die and scale via upgrades, multiclass spellcast, and hybrid beastform', () => {
+  const ranger = newCharacter({
+    proficiency: 4,
+    companion: {
+      name: 'Fenris',
+      evasion: 10,
+      dice: 'd6',
+      range: 'Mêlée',
+      stress: { max: 3, current: 0 },
+      upgrades: ['viciousDie', 'viciousCount', 'aware', 'resilient', 'intelligent', 'light', 'viciousRange', 'bonded'],
+    },
+  });
+  const cs = calcCompanionStats(ranger);
+  assert.equal(cs.diceCount, 2); // 1 base + 1 viciousCount (NOT proficiency=4)
+  assert.equal(cs.dice, 'd8');
+  assert.equal(cs.evasion, 12);
+  assert.equal(cs.stressMax, 4);
+  assert.equal(cs.expBonus, 1);
+  assert.equal(cs.hopeBonus, 1);
+  assert.equal(cs.range, 'Très proche');
+  assert.equal(cs.dmgBonus, 1);
+
+  /* Base companion with no upgrades has 1 damage die */
+  const baseComp = calcCompanionStats({ proficiency: 5, companion: { dice: 'd6', evasion: 10, range: 'Mêlée', stress: { max: 3, current: 0 }, upgrades: [] } });
+  assert.equal(baseComp.diceCount, 1);
+
+  /* Multiclass Spellcast resolution & eligibility */
+  const subclasses = [
+    { id: 's-war', classId: 'c-war', spellcastTrait: null },
+    { id: 's-wiz', classId: 'c-wiz', spellcastTrait: 'knowledge' },
+    { id: 's-brd', classId: 'c-brd', spellcastTrait: 'presence' },
+  ];
+  const mcMartial = newCharacter({
+    subclassId: 's-war',
+    multiclassed: true,
+    multiclassClassId: 'c-wiz',
+    multiclassSubclassId: 's-wiz',
+    multiclassSpellcastTrait: 'knowledge',
+    traits: { knowledge: 2, presence: 3, agility: 0, strength: 0, finesse: 0, instinct: 0 },
+  });
+  assert.equal(hasSpellcast(mcMartial, subclasses), true);
+  assert.equal(resolveSpellcastValue(mcMartial, { subclasses }), 2);
+
+  /* Hybrid beastform resolution */
+  const beastforms = readJson('data/beastforms.json');
+  const legHybrid = beastforms.find(b => b.id === 'legendary-hybrid');
+  const agile = beastforms.find(b => b.id === 'agile-scout');
+  const stalker = beastforms.find(b => b.id === 'stalking-arachnid');
+  const resolved = resolveBeastform(legHybrid, {
+    id: 'legendary-hybrid',
+    baseIds: [agile.id, stalker.id],
+    trait: 'finesse',
+    advantages: [...agile.advantages.slice(0, 2), ...stalker.advantages.slice(0, 2)],
+    features: [agile.features[0], stalker.features[0]],
+  }, beastforms, {});
+  assert.equal(resolved.trait, 'finesse');
+  assert.equal(resolved.advantages.length, 4);
+  assert.equal(resolved.features.length, 3); // 1 Hybrid Features + 2 picked features
+  assert.deepEqual(resolved.baseIds, [agile.id, stalker.id]);
+});
+
+
 

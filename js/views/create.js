@@ -3,6 +3,7 @@ import { $, $$, el, esc, go, T, data, toast, confirmModal, uid, newCharacter, sa
 
 import { t, getLang } from '../i18n.js';
 import { openCodexDetail } from './compendium.js';
+import { unlockedSubclassFeatures, hasAncestryAbility, isPermanentVaultCard } from '../rules.js';
 /* fonction (et non constante) : les titres doivent suivre la langue courante */
 const STEPS = () => [
   { id: 'class', title: 'Classe' },
@@ -72,9 +73,22 @@ function initWiz() {
     startingPotion: 'health',
     cardIds: [],
     experiences: [{ name: '', mod: 2 }, { name: '', mod: 2 }],
+    clankExpIdx: 0,
     name: '', pronouns: '', answers: {}, notes: '',
-    transformation: '',
+    transformation: '', transformationId: '',
   };
+}
+
+function getChosenAbilities(ancestries) {
+  const anc = ancestries.find(a => a.id === wiz.ancestryId);
+  if (!anc) return [];
+  const anc2 = wiz.mixedAncestry ? ancestries.find(a => a.id === wiz.ancestry2Id) : null;
+  if (wiz.mixedAncestry && anc && anc2) {
+    const primary = wiz.mixedFirstFrom === 2 ? anc2 : anc;
+    const secondary = wiz.mixedFirstFrom === 2 ? anc : anc2;
+    return [primary.abilities?.[0], secondary.abilities?.[1]].filter(Boolean);
+  }
+  return anc.abilities || [];
 }
 
 let mainRef = null;
@@ -548,12 +562,21 @@ async function stepCards(body) {
 
 /* ================= STEP 8: EXPERIENCES ================= */
 async function stepExperiences(body) {
+  const ancestries = await data('ancestries');
+  const chosenAbilities = getChosenAbilities(ancestries);
+  const hasClankPurpose = hasAncestryAbility({ ancestry: { abilities: chosenAbilities } }, 'Purposeful Design', 'Conception réfléchie');
+  if (wiz.clankExpIdx !== 0 && wiz.clankExpIdx !== 1) wiz.clankExpIdx = 0;
+
   body.innerHTML = `
     <p class="page-sub" style="margin-bottom:.8rem">Les Expériences résument le vécu de votre personnage. Chacune commence avec un modificateur de <b style="color:var(--golden)">+2</b>. Soyez spécifique : « Bretteur du Syndicat » vaut mieux que « Talentueux ».</p>
+    ${hasClankPurpose ? `<div class="panel" style="margin-bottom:.8rem;padding:.6rem .75rem;border-color:var(--golden);font-size:.82rem">${esc(t('createClankPurposeTitle'))}</div>` : ''}
     <div class="card">
       ${wiz.experiences.map((e, i) => `
       <div class="field">
-        <label>Expérience ${i + 1}</label>
+        <label style="display:flex;align-items:center;justify-content:space-between;gap:.5rem">
+          <span>Expérience ${i + 1} (${hasClankPurpose && wiz.clankExpIdx === i ? '+3' : '+2'})</span>
+          ${hasClankPurpose ? `<button type="button" class="btn small ${wiz.clankExpIdx === i ? '' : 'ghost'}" data-clank-exp="${i}">${esc(t('createClankBonusBtn'))}</button>` : ''}
+        </label>
         <input type="text" data-exp="${i}" value="${esc(e.name)}" placeholder="${i === 0 ? 'Ex. : Vétéran des guerres côtières' : 'Ex. : Conteur de légendes anciennes'}">
       </div>`).join('')}
       <div class="ch-desc" style="font-size:.78rem;color:var(--text-faint)">Sources d'inspiration — Background : Assassin, Marchand, Pirate… · Caractéristique : Charmant, Loup solitaire… · Spécialité : Bretteur, Guérisseur, Tacticien… · Don : Main leste, Viser juste…</div>
@@ -561,6 +584,12 @@ async function stepExperiences(body) {
   $$('input[data-exp]', body).forEach(inp => {
     inp.addEventListener('input', (e) => {
       wiz.experiences[+inp.dataset.exp].name = e.target.value;
+    });
+  });
+  $$('[data-clank-exp]', body).forEach(btn => {
+    btn.addEventListener('click', () => {
+      wiz.clankExpIdx = +btn.dataset.clankExp;
+      draw(getMain());
     });
   });
 }
@@ -591,8 +620,9 @@ async function stepIdentity(body) {
         <select id="f-transformation" style="background:var(--panel-3);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:.55rem .7rem;width:100%">
           <option value="">Aucune</option>
           ${transformations.map(tr => {
-            const label = getLang() === 'en' ? tr.en : `${tr.fr} (${tr.en})`;
-            return `<option value="${esc(tr.fr)}" ${wiz.transformation === tr.fr ? 'selected' : ''}>${esc(label)}</option>`;
+            const label = getLang() === 'en' ? tr.fr : `${tr.fr} (${tr.en})`;
+            const sel = wiz.transformationId === tr.id || (!wiz.transformationId && wiz.transformation === tr.fr);
+            return `<option value="${esc(tr.id)}" ${sel ? 'selected' : ''}>${esc(label)}</option>`;
           }).join('')}
         </select>
         <p class="page-sub" style="font-size:.72rem;margin:.3rem 0 0">Une transformation est un aspect optionnel de l'identité accordé par le MJ — elle ne compte pas dans votre kit. Consultez ses aptitudes dans le Compendium.</p>
@@ -612,7 +642,7 @@ async function stepIdentity(body) {
         <span>Sous-classe : <b style="color:var(--golden)">${esc(sub?.fr || '—')}</b></span>
         <span>Ascendance : <b style="color:var(--golden)">${esc(ancSummary)}</b></span>
         <span>Communauté : <b style="color:var(--golden)">${esc(com?.fr || '—')}</b></span>
-        <span>Transformation : <b style="color:var(--golden)">${esc(wiz.transformation || '—')}</b></span>
+        <span>Transformation : <b style="color:var(--golden)">${esc((transformations.find(x => x.id === wiz.transformationId || x.fr === wiz.transformation)?.fr) || wiz.transformation || '—')}</b></span>
         <span>PV : <b>${cl.hp}</b></span>
         <span>Évasion : <b>${cl.evasion}</b></span>
         <span>Stress : <b>6</b></span>
@@ -622,7 +652,11 @@ async function stepIdentity(body) {
 
   $('#f-name', body).addEventListener('input', e => { wiz.name = e.target.value; });
   $('#f-pronouns', body).addEventListener('input', e => { wiz.pronouns = e.target.value; });
-  $('#f-transformation', body).addEventListener('change', e => { wiz.transformation = e.target.value; });
+  $('#f-transformation', body).addEventListener('change', e => {
+    const tr = transformations.find(x => x.id === e.target.value);
+    wiz.transformationId = tr ? tr.id : '';
+    wiz.transformation = tr ? tr.fr : '';
+  });
   $$('textarea[data-q]', body).forEach(t => {
     t.addEventListener('input', e => { wiz.answers[+t.dataset.q] = e.target.value; });
   });
@@ -640,6 +674,7 @@ async function finish(main) {
   const com = communities.find(c => c.id === wiz.communityId);
   const subclasses = await data('subclasses');
   const generalItems = await data('generalItems');
+  const transformations = await data('transformations');
   const sub = subclasses.find(s => s.id === wiz.subclassId);
   const armor = armors.find(a => a.id === wiz.armorId);
   const anc2 = wiz.mixedAncestry ? ancestries.find(a => a.id === wiz.ancestry2Id) : null;
@@ -665,13 +700,16 @@ async function finish(main) {
     'Endurance élevée': ['High Stamina'],
     'Résilience élevée': ['High Stamina'],
     'Leste': ['Nimble'],
+    'Conception réfléchie': ['Purposeful Design'],
   };
   const hasAbility = (frName) => (finalAncestry?.abilities || []).some(
-    ab => ab.fr === frName || ABILITY_ALIASES[frName]?.includes(ab.fr)
+    ab => ab.fr === frName || ab.en === frName || ABILITY_ALIASES[frName]?.includes(ab.fr) || ABILITY_ALIASES[frName]?.includes(ab.en)
   );
   const hpMax = cl.hp + (hasAbility('Endurance') ? 1 : 0);
   const stressMax = 6 + (hasAbility('Endurance élevée') ? 1 : 0);
   const evade = cl.evasion + (hasAbility('Leste') ? 1 : 0);
+  const clankIdx = hasAbility('Conception réfléchie') ? (wiz.clankExpIdx === 1 ? 1 : 0) : -1;
+  const trDef = transformations.find(x => x.id === wiz.transformationId || x.fr === wiz.transformation);
 
   const isBeastbound = sub?.en === 'Beastbound' || sub?.id === 'TIUsIlTS1WkK5vr2';
   const companionInit = isBeastbound ? {
@@ -697,6 +735,12 @@ async function finish(main) {
       itemId: id,
     };
   };
+  const classStartingItems = (cl?.startingItems || []).map(it => ({
+    name: it.name,
+    qty: it.qty || 1,
+    type: it.type || 'loot',
+    desc: it.desc || '',
+  }));
   const startingInventory = [
     startingItem('z3qzQoThgcZafEZr', 1, 'loot', 'Torche', "Torche d'aventure classique permettant d'éclairer les lieux sombres."),
     startingItem('ocBTBdfvjTqIehtf', 1, 'loot', 'Corde (15 m)', '15 mètres de corde robuste, utile pour escalader une paroi ou descendre une falaise en rappel.'),
@@ -704,7 +748,11 @@ async function finish(main) {
     wiz.startingPotion === 'stamina'
       ? startingItem('b6vGSPFWOlzZZDLO', 1, 'consumable', 'Potion de résilience mineure', 'Effacez 1d4 Stress.')
       : startingItem('tPfKtKRRjv8qdSqy', 1, 'consumable', 'Potion de santé mineure', 'Effacez 1d4 PV.'),
+    ...classStartingItems,
   ];
+
+  const primaryWDef = weapons.find(w => w.id === wiz.primaryWeaponId);
+  const secondaryWDef = wiz.secondaryWeaponId ? weapons.find(w => w.id === wiz.secondaryWeaponId) : null;
 
   const c = newCharacter({
     name: wiz.name.trim(),
@@ -717,10 +765,11 @@ async function finish(main) {
     subclassName: sub?.fr || null,
     heritage: heritageLabel,
     subclassText: sub?.fr || '',
-    transformation: wiz.transformation || '',
+    transformation: trDef ? trDef.fr : (wiz.transformation || ''),
+    transformationId: trDef ? trDef.id : (wiz.transformationId || ''),
     companion: companionInit,
     traits: { ...wiz.traits },
-    experiences: wiz.experiences.map(e => ({ name: e.name.trim(), mod: 2 })),
+    experiences: wiz.experiences.map((e, i) => ({ name: e.name.trim(), mod: i === clankIdx ? 3 : 2 })),
     hp: { max: hpMax, current: hpMax, active: hpMax, unlocked: 0 },
     stress: { max: stressMax, current: 0, active: stressMax, unlocked: 0 },
     hope: { max: 6, current: 2 },
@@ -731,35 +780,29 @@ async function finish(main) {
     secondaryWeaponId: wiz.secondaryWeaponId,
     armorId: wiz.armorId,
     weapons: [
-      ...(weapons.find(w => w.id === wiz.primaryWeaponId) ? [{
+      ...(primaryWDef ? [{
         uid: uid(), compendiumId: wiz.primaryWeaponId,
-        name: weapons.find(w => w.id === wiz.primaryWeaponId).fr,
-        trait: weapons.find(w => w.id === wiz.primaryWeaponId).trait,
-        range: weapons.find(w => w.id === wiz.primaryWeaponId).range,
-        dice: weapons.find(w => w.id === wiz.primaryWeaponId).dice,
-        dmgBonus: weapons.find(w => w.id === wiz.primaryWeaponId).dmgBonus || 0,
-        dmgType: weapons.find(w => w.id === wiz.primaryWeaponId).dmgType,
-        feature: weapons.find(w => w.id === wiz.primaryWeaponId).desc || '',
-        hands: weapons.find(w => w.id === wiz.primaryWeaponId).burden === 'twoHanded' ? 'two' : 'one',
+        name: primaryWDef.fr, trait: primaryWDef.trait, range: primaryWDef.range,
+        dice: primaryWDef.dice, dmgBonus: primaryWDef.dmgBonus || 0, dmgType: primaryWDef.dmgType,
+        feature: primaryWDef.desc || '',
+        hands: primaryWDef.burden === 'twoHanded' ? 'two' : 'one',
         state: 'active', primary: true, secondary: false,
+        ...(primaryWDef.modifiers ? { modifiers: primaryWDef.modifiers } : {}),
       }] : []),
-      ...(wiz.secondaryWeaponId && weapons.find(w => w.id === wiz.secondaryWeaponId) ? [{
+      ...(secondaryWDef ? [{
         uid: uid(), compendiumId: wiz.secondaryWeaponId,
-        name: weapons.find(w => w.id === wiz.secondaryWeaponId).fr,
-        trait: weapons.find(w => w.id === wiz.secondaryWeaponId).trait,
-        range: weapons.find(w => w.id === wiz.secondaryWeaponId).range,
-        dice: weapons.find(w => w.id === wiz.secondaryWeaponId).dice,
-        dmgBonus: weapons.find(w => w.id === wiz.secondaryWeaponId).dmgBonus || 0,
-        dmgType: weapons.find(w => w.id === wiz.secondaryWeaponId).dmgType,
-        feature: weapons.find(w => w.id === wiz.secondaryWeaponId).desc || '',
-        hands: weapons.find(w => w.id === wiz.secondaryWeaponId).burden === 'twoHanded' ? 'two' : 'one',
+        name: secondaryWDef.fr, trait: secondaryWDef.trait, range: secondaryWDef.range,
+        dice: secondaryWDef.dice, dmgBonus: secondaryWDef.dmgBonus || 0, dmgType: secondaryWDef.dmgType,
+        feature: secondaryWDef.desc || '',
+        hands: secondaryWDef.burden === 'twoHanded' ? 'two' : 'one',
         state: 'active', primary: false, secondary: true,
+        ...(secondaryWDef.modifiers ? { modifiers: secondaryWDef.modifiers } : {}),
       }] : []),
     ],
     armorCard: armor
-      ? { compendiumId: armor.id, name: armor.fr, baseScore: armor.armorScore, baseMajor: armor.major, baseSevere: armor.severe, feature: armor.desc || '' }
+      ? { compendiumId: armor.id, name: armor.fr, baseScore: armor.armorScore, baseMajor: armor.major, baseSevere: armor.severe, feature: armor.desc || '', ...(armor.modifiers ? { modifiers: armor.modifiers } : {}) }
       : { compendiumId: null, name: '', baseScore: 0, baseMajor: 0, baseSevere: 0, feature: '' },
-    domainCards: wiz.cardIds.map((id, i) => ({ cardId: id, inHand: i < 5 })),
+    domainCards: wiz.cardIds.map((id, i) => ({ cardId: id, inHand: !isPermanentVaultCard(id) && i < 5 })),
     goldTrack: { handfuls: 1, bags: 0, chests: 0 },
     journal: [],
     inventory: startingInventory,
@@ -768,9 +811,9 @@ async function finish(main) {
   });
   /* Pré-remplissage SRD 2.0 : aptitudes de classe + carte de Fondation de sous-classe (niveau 1). */
   const classFeatLines = (cl?.features || []).map(f => `• ${f.name} — ${f.desc}`);
-  const subFoundationLine = sub?.features?.[0] ? `✦ ${sub.features[0].name} — ${sub.features[0].desc}` : '';
-  if (subFoundationLine) c.subcardCount = 1;
-  c.classFeature = [...classFeatLines, ...(subFoundationLine ? [subFoundationLine] : [])].join('\n\n');
+  const subFoundationLines = unlockedSubclassFeatures(sub, 1).map(f => `✦ ${f.name} — ${f.desc}`);
+  if (subFoundationLines.length) c.subcardCount = 1;
+  c.classFeature = [...classFeatLines, ...subFoundationLines].join('\n\n');
   c.customClassFeature = false;
   saveChar(c);
   wiz = null;

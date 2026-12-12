@@ -150,7 +150,7 @@
       },
       {
         "name": "Battle Ritual",
-        "desc": "Once per long rest, before you attempt something incredibly dangerous or face off against a foe 28 Daggerheart SRD who clearly outmatches you, describe what ritual you perform or preparations you make. When you do, clear 2 Stress and gain 2 Hope."
+        "desc": "Once per long rest, before you attempt something incredibly dangerous or face off against a foe who clearly outmatches you, describe what ritual you perform or preparations you make. When you do, clear 2 Stress and gain 2 Hope."
       },
       {
         "name": "Rise to the Challenge",
@@ -230,7 +230,7 @@
       },
       {
         "name": "Sparing Touch",
-        "desc": "Once per long rest, touch a creature and clear 2 Hit Points or 2 Stress from them. 24 Daggerheart SRD"
+        "desc": "Once per long rest, touch a creature and clear 2 Hit Points or 2 Stress from them."
       },
       {
         "name": "Devout",
@@ -262,7 +262,7 @@
       },
       {
         "name": "Martial Preparation",
-        "desc": "You’re an inspirational warrior to all who travel with you. Your party gains access to the Martial Preparation downtime move. To use this move during a rest, describe how you instruct and train with your party. You and each ally who chooses this downtime move gain a d6 Slayer Die. A PC with a Slayer Die can spend it to roll the die and add the result to an attack or damage roll of their choice. BACKGROUND QUESTIONS Answer any of the following background questions. You can also create your own questions. • Who taught you to fight, and why did they stay behind when you left home? • Somebody defeated you in battle years ago and left you to die. Who was it, and how did they betray you? • What legendary place have you always wanted to visit, and why is it so special? CONNECTIONS Ask your fellow players one of the following questions for their character to answer, or create your own questions. • We knew each other long before this party came together. How? • What mundane task do you usually help me with off the battlefield? • What fear am I helping you overcome? WITCH Witches are magical practitioners who commune with the forces of nature and entities from realms beyond. These spellcasters call forth power through craft, combining the tangible and ephemeral by casting spells, murmuring incantations, creating talismans, weaving illusions, and maintaining other personalized practices. They can protect their allies and harm their enemies by invoking powerful force beyond themselves—supernatural beings such as ancestors, deities, or aspects of nature. Often, their magical knowledge passed down from these entities or through many generations of practitioners who gather in small groups known as covens. Witches are frequently feared and misunderstood, as their methods can appear mysterious, strange, and even macabre to the uninitiated. Whichever path they walk, a witch treads the boundary between light and shadow without fear. DOMAINS – Sage & Dread STARTING EVASION – 10 STARTING HIT POINTS – 6 CLASS ITEMS – A small, harmless pet or a scrying stone"
+        "desc": "You’re an inspirational warrior to all who travel with you. Your party gains access to the Martial Preparation downtime move. To use this move during a rest, describe how you instruct and train with your party. You and each ally who chooses this downtime move gain a d6 Slayer Die. A PC with a Slayer Die can spend it to roll the die and add the result to an attack or damage roll of their choice."
       }
     ],
     "img": "icons/skills/melee/weapons-crossed-swords-yellow.webp"
@@ -282,7 +282,7 @@
       },
       {
         "name": "Keen Defenses",
-        "desc": "When you’re targeted by an attack, you can spend a Focus to gain a bonus to your Evasion equal to ed your tier against the attack."
+        "desc": "When you’re targeted by an attack, you can spend a Focus to gain a bonus to your Evasion equal to your tier against the attack."
       },
       {
         "name": "Focus Cannon",
@@ -294,7 +294,7 @@
       },
       {
         "name": "Flow State",
-        "desc": "You can mark a Stress instead of spending a Focus to shift into a different stance. Additionally, you can spend a Focus instead of marking a Stress to start a combo strike. BACKGROUND QUESTIONS Answer any of the following background questions. You can also create your own questions. • Where did you spend time during your formative years that taught you, directly or indirectly, how to fight in the style you use? • What organization has vowed to kill you on sight, and what did you do to invoke their ire? • Who did you recently lose a fight to that you’re desperate for a rematch against? CONNECTIONS Ask your fellow players one of the following questions for their character to answer, or create your own questions. • What is one thing we’re both afraid of? • What do I rely on you for during our travels? How do you feel about it? • I still haven’t forgiven you for something you said to me. What was it, and why did you say it? MARTIAL STANCES When you choose the Martial Artist subclass, take the Martial Stances sheet to track which stances your character knows. You can also track which stance you have active and your current Focus. STANCES Stances are special body positionings that enable Martial Artists to attack, react, or defend in combat. Each stance grants your character a different ability, bonus, or feature while active. You choose two stances from Tier 1 when you first take the Martial Artist’s subclass foundation card. Mark the circle next to each to indicate that your character knows and has access to them. Mark a new stance from your tier or below each time you gain a level. FOCUS Focus represents your character’s poise, clarity, and control. Once per rest during a moment of calm, you can clear your mind and refocus your martial instincts. Clear your Focus track, then roll a number of d6s equal to your Instinct and gain Focus equal to the highest result rolled. You can hold a maximum of 6 Focus. SHIFTING INTO STANCES You can spend a Focus to shift into a martial stance and gain its effects. You can shift only into stances you’ve marked as known. When you shift into a stance, it’s considered your active stance until you drop out of it. You can’t shift into or have more than one active stance at a time. Until you shift into a stance, you are not considered to be in a stance or to have an active stance. DROPPING OUT OF STANCES If you are already in a stance when you shift into a different stance, you automatically drop out of the previously active stance. You also drop out of your active stance when you take Severe damage or mark your last Hit Point. Otherwise, you drop out of your active stance at the end of the scene. When you drop out of a stance, you lose any ongoing benefits it provides. STANCE FEATURES The following section lists all martial stances by tier."
+        "desc": "You can mark a Stress instead of spending a Focus to shift into a different stance. Additionally, you can spend a Focus instead of marking a Stress to start a combo strike."
       }
     ],
     "img": "icons/magic/holy/meditation-chi-focus-blue.webp"
@@ -310,7 +310,7 @@
     "features": [
       {
         "name": "Companion",
-        "desc": "You have an animal companion of your choice (at the GM’s discretion). They stay by your side unless you of tell them otherwise. Take the Ranger Companion sheet. When you level up your character, choose a level-up option for your companion from this sheet as well. to SPECIALIZATION FEATURES"
+        "desc": "You have an animal companion of your choice (at the GM’s discretion). They stay by your side unless you tell them otherwise. Take the Ranger Companion sheet. When you level up your character, choose a level-up option for your companion from this sheet as well."
       },
       {
         "name": "Expert Training",
@@ -354,7 +354,7 @@
       },
       {
         "name": "Power of the Gods",
-        "desc": "While flying, you deal an extra 1d12 damage instead of 1d8 from your “Wings of Light” feature. BACKGROUND QUESTIONS Answer any of the following background questions. You can also create your own questions. • Which god did you devote yourself to? What incredible feat did they perform for you in a moment of desperation? • How did your appearance change after taking your oath? • In what strange or unique way do you communicate with your god? CONNECTIONS Ask your fellow players one of the following questions for their character to answer, or create your own questions. • What promise did you make me agree to, should you die on the battlefield? • Why do you ask me so many questions about my god? • You’ve told me to protect one member of our party above all others, even yourself. Who are they and why? SORCERER Not all innate magic users choose to hone their craft, but those who do can become powerful sorcerers. The gifts of these wielders are passed down through families, even if the family is unaware of or reluctant to practice them. A sorcerer’ abilities can range from the elemental to the illusionary and beyond, and many practitioners band together into collectives based on their talents. The act of becoming a formidable sorcerer is not the practice of acquiring power, but learning to cultivate and control the power one already possesses. The magic of a misguided or undisciplined sorcerer is a dangerous force indeed. DOMAINS – Arcana & Midnight STARTING EVASION – 10 STARTING HIT POINTS – 6 CLASS ITEMS – A whispering orb or a family heirloom"
+        "desc": "While flying, you deal an extra 1d12 damage instead of 1d8 from your “Wings of Light” feature."
       }
     ],
     "img": "icons/magic/holy/angel-winged-humanoid-blue.webp"
@@ -410,7 +410,7 @@
       },
       {
         "name": "Defender",
-        "desc": "Your animal transformation embodies a healing guardian spirit. When you’re in Beastform and an ally within Close range marks 2 or more Hit Points, you can mark a Stress to reduce the number of Hit Points they mark by 1. BACKGROUND QUESTIONS Answer any of the following background questions. You can also create your own questions. • Why was the community you grew up in so reliant on nature and its creatures? • Who was the first wild animal you bonded with? Why did your bond end? • Who has been trying to hunt you down? What do they want from you? CONNECTIONS Ask your fellow players one of the following questions for their character to answer, or create your own questions. • What did you confide in me that makes me leap into danger for you every time? • What animal do I say you remind me of? • What affectionate nickname have you given me? BEASTFORM OPTIONS When you use your “Beastform” feature, choose a creature category of your tier or lower. At the GM’s discretion, you can describe yourself transforming into any animal that reasonably fits into that category. Beastform categories are divided by tier. Each entry includes the following details: • Creature Category: Each category’s name describes the common role or behavior of creatures in that category (such as Agile Scout). This name is followed by a few examples of animals that fit in that category (in this example, fox, mouse, and weasel). • Character Trait: While transformed, you gain a bonus to the listed trait. For example, while transformed into an Agile Scout, you gain a +1 bonus to your Agility. When this form drops, you lose this bonus. • Attack Rolls: When you make an attack while transformed, you use the creature’s listed range, trait, and damage dice, but you use your Proficiency. For example, as an Agile Scout, you can attack a target within Melee range using your Agility. On a success, you deal d4 physical damage using your Proficiency. • Evasion: While transformed, you add the creature’s Evasion bonus to your normal Evasion. For example, if your Evasion is usually 8 and your Beastform says “Evasion +2,” your Evasion becomes 10 while you’re in that form. • Advantages: Your form makes you especially suited to certain actions. When you make an action or reaction roll related to one of the verbs listed for that creature category, you gain advantage on that roll. For example, an Agile Scout gains advantage on rolls made to sneak around, search for objects or creatures, and related activities. • Features: Each form includes unique features. For example, an Agile Scout excels at silent, dexterous movement—but they’re also fragile, making you more likely to drop out of Beastform. TIER 1 AGILE SCOUT (Fox, Mouse, Weasel, etc.) Agility +1 | Evasion +2"
+        "desc": "Your animal transformation embodies a healing guardian spirit. When you’re in Beastform and an ally within Close range marks 2 or more Hit Points, you can mark a Stress to reduce the number of Hit Points they mark by 1."
       }
     ],
     "img": "icons/magic/nature/leaf-juggle-humanoid-green.webp"
@@ -438,7 +438,7 @@
       },
       {
         "name": "Apex Predator",
-        "desc": "Before you make an attack roll against your Focus, you can spend a Hope. On a successful attack, you remove a Fear from the GM’s Fear pool. BACKGROUND QUESTIONS Answer any of the following background questions. You can also create your own questions. • A terrible creature hurt your community, and you’ve vowed to hunt them down. What are they, and what unique trail or sign do they leave behind? • Your first kill almost killed you, too. What was it, and what part of you was never the same after that event? • You’ve traveled many dangerous lands, but what is the one place you refuse to go? CONNECTIONS Ask your fellow players one of the following questions for their character to answer, or create your own questions. • What friendly competition do we have? • Why do you act differently when we’re alone than when others are around? • What threat have you asked me to watch for, and why are you worried about it? RANGER COMPANION When you choose the Beastbound Ranger subclass, take a companion sheet. This sheet is for tracking important information about your character’s companion and can be tucked beneath the right side of your character sheet for ease of viewing."
+        "desc": "Before you make an attack roll against your Focus, you can spend a Hope. On a successful attack, you remove a Fear from the GM’s Fear pool."
       }
     ],
     "img": "icons/environment/wilderness/mine-interior-dungeon-door.webp"
@@ -474,7 +474,7 @@
       },
       {
         "name": "Not Done Yet",
-        "desc": "When you take Severe damage, you can gain a Hope or clear a Stress. 12 Daggerheart SRD"
+        "desc": "When you take Severe damage, you can gain a Hope or clear a Stress."
       }
     ],
     "img": "icons/creatures/magical/construct-iron-stomping-yellow.webp"
@@ -506,7 +506,7 @@
       },
       {
         "name": "Adder’s Blessing",
-        "desc": "You are immune to poisons and other toxins. BACKGROUND QUESTIONS Answer any of the following background questions. You can also create your own questions. • You once killed someone you were close to. What happened, and how did it change you? • What organization trained you in the art of killing, and how did you become a member? • Throughout your career, one target has eluded you. Who are they, and how have they slipped through your fingers? 10 Daggerheart SRD CONNECTIONS Ask your fellow players one of the following questions for their character to answer, or create your own questions. • I’ve killed someone for you. Who were they? • How did you save me when I was on the brink of death? What have I promised you as repayment? • What secret about myself did I tell you, and how did it change your view of me? BARD Bards are the most charismatic people in all the realms. Members of this class are masters of captivation and specialize in a variety of performance types, including singing, playing musical instruments, weaving tales, or telling jokes. Whether performing for an audience or speaking to an individual, bards thrive in social situations. Members of this profession bond and train at schools or guilds, but a current of egotism runs through those of the bardic persuasion. While they may be the most likely class to bring people together, a bard of ill temper can just as easily tear a party apart. DOMAINS – Grace & Codex STARTING EVASION – 10 STARTING HIT POINTS – 5 CLASS ITEMS – A romance novel or a letter never opened"
+        "desc": "You are immune to poisons and other toxins."
       }
     ],
     "img": "icons/skills/toxins/cup-goblet-poisoned-spilled.webp"
@@ -522,7 +522,7 @@
     "features": [
       {
         "name": "Arcane Charge",
-        "desc": "You can gather magical energy to enhance your capabilities. When you take magic damage, you become Charged. Alternatively, you can spend 2 Hope to become Charged. When you successfully make an attack that deals magic damage while Charged, you can clear your Charge to either gain a +10 bonus to the damage roll or gain a +3 bonus to the Difficulty of a reaction roll the spell causes the target to make. You stop being Charged at your next long rest. BACKGROUND QUESTIONS Answer any of the following background questions. You can also create your own questions. • What did you do that made the people in your community wary of you? • What mentor taught you to control your untamed magic, and why are they no longer able to guide you? • You have a deep fear you hide from everyone. What is it, and why does it scare you? CONNECTIONS Ask your fellow players one of the following questions for their character to answer, or create your own questions. • Why do you trust me so deeply? • What did I do that makes you cautious around me? • Why do we keep our shared past a secret? WARLOCK Those who’ve traded their lives—or perhaps even their souls—to an otherworldly patron in exchange for incredible power are known as warlocks. Often, these mortals have reached a point of desperation that leads them to make this sacrifice: they hope to protect themselves or a loved one, aid their community, seek vengeance, increase their status, or otherwise further their ambitions. The powerful entities they entreat are as varied as the warlocks themselves: gods, spirits, demons, or other beings unknown to even the mortal who makes the pact. The entities each have their own sphere of influence that defines their otherworldly power, and those that collect souls are rarely known for their benevolence. Thus, a warlock’s power is defined by the relationship they maintain with their benefactor. Despite their terrifying magic, warlocks might find that someone or something else is pulling their strings. 26 Daggerheart SRD DOMAINS – Dread & Grace STARTING EVASION – 11 STARTING HIT POINTS – 5 CLASS ITEMS – A carving that symbolizes your patron or a ring you can’t remove"
+        "desc": "You can gather magical energy to enhance your capabilities. When you take magic damage, you become Charged. Alternatively, you can spend 2 Hope to become Charged. When you successfully make an attack that deals magic damage while Charged, you can clear your Charge to either gain a +10 bonus to the damage roll or gain a +3 bonus to the Difficulty of a reaction roll the spell causes the target to make. You stop being Charged at your next long rest."
       },
       {
         "name": "Enchanted Aid",
@@ -566,7 +566,7 @@
       },
       {
         "name": "Have No Fear",
-        "desc": "The extra magic damage from your “Face Your Fear” feature increases to 3d10. BACKGROUND QUESTIONS Answer any of the following background questions. You can also create your own questions. • What responsibilities did your community once count on you for? How did you let them down? • You’ve spent your life searching for a book or object of great significance. What is it, and why is it so important to you? • You have a powerful rival. Who are they, and why are you so determined to defeat them? CONNECTIONS Ask your fellow players one of the following questions for their character to answer, or create your own questions. • What favor have I asked of you that you’re not sure you can fulfill? • What weird hobby or strange fascination do we both share? • What secret about yourself have you entrusted only to me? ANCESTRIES Ancestries represent your character’s lineage, which affects their physical appearance and access to certain special abilities. The following section describes each ancestry in Daggerheart and the characteristics generally shared by members of that ancestry, however, each player decides how much their character aligns with the “standard” or “average” expression of their ancestry. In Daggerheart, the term “people” is used to refer to all ancestries, as individuals from all lineages possess unique characteristics and cultures, as well as personhood. Some ancestries are described using the term “humanoid.” This does not imply any genetic relation to “humans,” which is a distinct ancestry within Daggerheart. Instead, it refers to the set of physical characteristics humans will recognize from their own anatomy, such as bipedal movement, upright posture, facial layout, and more. These traits vary by ancestry and individual, though “humanoid” should still provide a useful frame of reference."
+        "desc": "The extra magic damage from your “Face Your Fear” feature increases to 3d10."
       }
     ],
     "img": "icons/magic/fire/dagger-rune-enchant-flame-strong-blue.webp"
@@ -594,7 +594,7 @@
       },
       {
         "name": "Lunar Phases",
-        "desc": "At the beginning of each session, roll a d6 and place it on this card. You gain the matching effect until the end of session. Roll Phase Effect 1 New Spend a Hope to negate Minor damage. 2–3 Waxing +2 to damage rolls 4 Full +3 to damage thresholds 5–6 Waning +1 to Evasion Once per rest, you can spend a Hope to increase the value of this die by one. If you increase the value of a 6, it becomes a 1. BACKGROUND QUESTIONS Answer any of the following background questions. You can also create your own questions. • Who from your community feared your magical craft? What rumor did they spread about you, and what truth did it contain? • You once used your power to help someone in a dire situation. Who were they, and why did they come to you? • Your magic once opened a door best left closed. Who or what was on the other side? 30 Daggerheart SRD CONNECTIONS Ask your fellow players one of the following questions for their character to answer, or create your own questions. • What unique ritual or practice have I taught you that we now perform together? • I once appeared to you in a dream and shared a vision of the future. What did I tell you? • What do you typically come to me for advice about? WIZARD Whether through an institution or individual study, those known as wizards acquire and hone immense magical power over years of learning using a variety of tools, including books, stones, potions, and herbs. Some wizards dedicate their lives to mastering a particular school of magic, while others learn from a wide variety of disciplines. Many wizards become wise and powerful figures in their communities, advising rulers, providing medicines and healing, and even leading war councils. While these mages all work toward the common goal of collecting magical knowledge, wizards often have the most conflict within their own ranks, as the acquisition, keeping, and sharing of powerful secrets is a topic of intense debate that has resulted in innumerable deaths. DOMAINS – Codex & Splendor STARTING EVASION – 11 STARTING HIT POINTS – 5 CLASS ITEMS – A book you’re trying to translate or a tiny, harmless elemental pet"
+        "desc": "At the beginning of each session, roll a d6 and place it on this card. You gain the matching effect until the end of session. Roll Phase Effect 1 New Spend a Hope to negate Minor damage. 2–3 Waxing +2 to damage rolls 4 Full +3 to damage thresholds 5–6 Waning +1 to Evasion Once per rest, you can spend a Hope to increase the value of this die by one. If you increase the value of a 6, it becomes a 1."
       }
     ],
     "img": "icons/magic/nature/moon-crescent.webp"
@@ -646,7 +646,7 @@
     "features": [
       {
         "name": "Elementalist",
-        "desc": "Choose one of the following elements at character creation: air, earth, fire, lightning, water. You can shape this element into harmless effects. Additionally, spend a Hope and describe how your control over this element helps an action roll you’re about to make, then either gain a +2 bonus to the roll or a +3 bonus to the s roll’s damage."
+        "desc": "Choose one of the following elements at character creation: air, earth, fire, lightning, water. You can shape this element into harmless effects. Additionally, spend a Hope and describe how your control over this element helps an action roll you’re about to make, then either gain a +2 bonus to the roll or a +3 bonus to the roll’s damage."
       },
       {
         "name": "Natural Evasion",
@@ -682,7 +682,7 @@
       },
       {
         "name": "Nemesis",
-        "desc": "Spend 2 Hope to Prioritize an adversary until your n next rest. When you make an attack against your Prioritized adversary, you can swap the results of your Hope and Fear Dice. You can only Prioritize one adversary at a time. BACKGROUND QUESTIONS Answer any of the following background questions. You can also create your own questions. • Who from your community did you fail to protect, and why do you still think of them? • You’ve been tasked with protecting something important and delivering it somewhere dangerous. What is it, and where does it need to go? • You consider an aspect of yourself to be a weakness. What is it, and how has it affected you? CONNECTIONS Ask your fellow players one of the following questions for their character to answer, or create your own questions. • How did I save your life the first time we met? • What small gift did you give me that you notice I always carry with me? • What lie have you told me about yourself that I absolutely believe? RANGER Rangers are highly skilled hunters who, despite their martial abilities, rarely lend their skills to an army. Through mastery the body and a deep understanding of the wilderness, rangers become sly tacticians, pursuing their quarry with cunning and patience. Many rangers track and fight alongside an animal companion with whom they’ve forged a powerful spiritual bond. By honing their skills in the wild, rangers become expert trackers, as likely to ensnare their foes in a trap as they are assail them head-on. DOMAINS – Bone & Sage STARTING EVASION – 12 STARTING HIT POINTS – 6 CLASS ITEMS – A trophy from your first kill or a seemingly broken compass"
+        "desc": "Spend 2 Hope to Prioritize an adversary until your next rest. When you make an attack against your Prioritized adversary, you can swap the results of your Hope and Fear Dice. You can only Prioritize one adversary at a time."
       }
     ],
     "img": "icons/magic/unholy/silhouette-evil-horned-giant.webp"
@@ -706,7 +706,7 @@
       },
       {
         "name": "Reliable Backup",
-        "desc": "You can use your “Contacts Everywhere” feature three times per session. The following options are added to the list of benefits you can choose from when you use that feature: ◦ When you mark 1 or more Hit Points, they can rush out to shield you, reducing the Hit Points marked by 1. ◦ When you make a Presence Roll in conversation, they back you up. You can roll a d20 as your Hope Die. BACKGROUND QUESTIONS Answer any of the following background questions. You can also create your own questions. • What did you get caught doing that got you exiled from your home community? • You used to have a different life, but you’ve tried to xt leave it behind. Who from your past is still chasing you? • Who from your past were you most sad to say goodbye to? CONNECTIONS Ask your fellow players one of the following questions for their character to answer, or create your own questions. • What did I recently convince you to do that got us both in trouble? • What have I discovered about your past that I hold secret from the others? • Who do you know from my past, and how have they influenced your feelings about me? SERAPH Seraphs are divine fighters and healers imbued with sacred purpose. A wide array of deities exist within the realms, and thus numerous kinds of seraphs are appointed by these gods. Their ethos traditionally aligns with the domain or goals of their god, such as defending the weak, exacting vengeance, protecting a land or artifact, or upholding a particular faith. Some seraphs ally themselves with an army or locale, much to the satisfaction of their rulers, but other crusaders fight in opposition to the follies of the Mortal Realm. It is better to be a seraph’s ally than their enemy, as they are terrifying foes to those who defy their purpose. DOMAINS – Splendor & Valor STARTING EVASION – 9 STARTING HIT POINTS – 7 CLASS ITEMS – A bundle of offerings or a sigil of your god"
+        "desc": "You can use your “Contacts Everywhere” feature three times per session. The following options are added to the list of benefits you can choose from when you use that feature: ◦ When you mark 1 or more Hit Points, they can rush out to shield you, reducing the Hit Points marked by 1. ◦ When you make a Presence Roll in conversation, they back you up. You can roll a d20 as your Hope Die."
       }
     ],
     "img": "icons/environment/settlement/city-hall.webp"
@@ -778,7 +778,7 @@
       },
       {
         "name": "Otherworldly Ire",
-        "desc": "Once per rest when you take damage, you can spend any number of Favor to roll that many Patron Dice and target a number of creatures within Close range equal to the highest result. Each target must mark a Hit Point. BACKGROUND QUESTIONS Answer any of the following background questions. You can also create your own questions. • Who from your community shunned you after you made a pact with your patron? • What desperate situation led you to pledge your life to your patron? • Your patron has given you one task you must accomplish above all else. What is it, and why does it worry you? CONNECTIONS g Ask your fellow players one of the following questions for their character to answer, or create your own questions. • Why do you think I confide in you about what my patron says and does? • Our relationship has changed since you saw me show tribute to my patron. What did you see, and how has it affected you? • I once did something very foolish, and you’ve never let me live it down. What was it? WARRIOR Becoming a warrior requires years, often a lifetime, of training and dedication to the mastery of weapons and violence. While many who seek to fight hone only their strength, warriors understand the importance of an agile body and mind, making them some of the most sought-after fighters across the realms. Frequently, warriors find employment within an army, a band of mercenaries, or even a royal guard, but their potential is wasted in any position where they cannot continue to improve and expand their skills. Warriors are known to have a favored weapon; to come between them and their blade would be a grievous mistake. DOMAINS – Blade & Bone STARTING EVASION – 11 STARTING HIT POINTS – 6 CLASS ITEMS – The drawing of a lover or a sharpening stone"
+        "desc": "Once per rest when you take damage, you can spend any number of Favor to roll that many Patron Dice and target a number of creatures within Close range equal to the highest result. Each target must mark a Hit Point."
       }
     ],
     "img": "icons/magic/unholy/hand-claw-glow-orange.webp"

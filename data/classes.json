@@ -40,7 +40,15 @@
       "4y9Ph7RsCIAbkwTk"
     ],
     "img": "icons/magic/symbols/circled-gem-pink.webp",
-    "desc": "Que ce soit au sein d'une institution ou par l'étude solitaire, ceux que l'on appelle magiciens acquièrent et affinent pendant des années un immense pouvoir magique à l'aide d'outils variés : livres, pierres, potions et herbes. Certains consacrent leur vie à maîtriser une école de magie particulière, d'autres apprennent d'une grande variété de disciplines. Beaucoup deviennent des figures sages et puissantes de leurs communautés, conseillant les souverains, fournissant remèdes et soins, et même dirigeant des conseils de guerre. Si tous ces mages poursuivent le but commun de rassembler la connaissance magique, les magiciens sont paradoxalement ceux qui s'affrontent le plus au sein de leurs propres rangs : l'acquisition, la conservation et le partage des secrets puissants sont un sujet de débat passionné qui a coûté d'innombrables vies."
+    "desc": "Que ce soit au sein d'une institution ou par l'étude solitaire, ceux que l'on appelle magiciens acquièrent et affinent pendant des années un immense pouvoir magique à l'aide d'outils variés : livres, pierres, potions et herbes. Certains consacrent leur vie à maîtriser une école de magie particulière, d'autres apprennent d'une grande variété de disciplines. Beaucoup deviennent des figures sages et puissantes de leurs communautés, conseillant les souverains, fournissant remèdes et soins, et même dirigeant des conseils de guerre. Si tous ces mages poursuivent le but commun de rassembler la connaissance magique, les magiciens sont paradoxalement ceux qui s'affrontent le plus au sein de leurs propres rangs : l'acquisition, la conservation et le partage des secrets puissants sont un sujet de débat passionné qui a coûté d'innombrables vies.",
+    "startingItems": [
+      {
+        "name": "Un livre que vous tentez de traduire ou un minuscule familier élémentaire inoffensif",
+        "qty": 1,
+        "type": "loot",
+        "desc": "Objet de départ de classe (au choix)."
+      }
+    ]
   },
   {
     "id": "nRAyoC0fOzXPDa4z",
@@ -79,7 +87,15 @@
       "SUo8NPBPO8aN193u"
     ],
     "img": "icons/equipment/shield/heater-wooden-sword-green.webp",
-    "desc": "Le titre de gardien recouvre un éventail de professions martiales ; il en dit plus sur la boussole morale et la force inébranlable de ceux qui le portent que sur leur façon de combattre. Si beaucoup de gardiens rejoignent des groupes militaires pour un pays ou une cause, ils sont plus enclins à suivre les rares êtres qui comptent vraiment pour eux, fussent-ils minoritaires. Les gardiens sont connus pour se battre avec une férocité remarquable même contre des chances écrasantes, défendant leur groupe avant toute chose. Malheur à celui qui blesse l'allié d'un gardien : celui-ci rendra la pareille au centuple."
+    "desc": "Le titre de gardien recouvre un éventail de professions martiales ; il en dit plus sur la boussole morale et la force inébranlable de ceux qui le portent que sur leur façon de combattre. Si beaucoup de gardiens rejoignent des groupes militaires pour un pays ou une cause, ils sont plus enclins à suivre les rares êtres qui comptent vraiment pour eux, fussent-ils minoritaires. Les gardiens sont connus pour se battre avec une férocité remarquable même contre des chances écrasantes, défendant leur groupe avant toute chose. Malheur à celui qui blesse l'allié d'un gardien : celui-ci rendra la pareille au centuple.",
+    "startingItems": [
+      {
+        "name": "Un totem de votre mentor ou une clé secrète",
+        "qty": 1,
+        "type": "loot",
+        "desc": "Objet de départ de classe (au choix)."
+      }
+    ]
   },
   {
     "id": "cgq9QzytVs6uyaBW",
@@ -122,7 +138,15 @@
       "TsJSGjecybUfKfpP"
     ],
     "img": "icons/magic/unholy/orb-hands-pink.webp",
-    "desc": "Ceux qui ont troqué leur vie — voire leur âme — contre un pouvoir incroyable auprès d'un patron venu d'un autre monde sont appelés occultistes. Ces mortels ont souvent atteint un point de désespoir qui les pousse à ce sacrifice : protéger un être cher, aider leur communauté, assouvir une vengeance, élever leur statut ou servir leurs ambitions. Les entités puissantes qu'ils implorent sont aussi variées que les occultistes eux-mêmes : dieux, esprits, démons ou êtres inconnus même du mortel qui pactise. Chacune possède sa propre sphère d'influence qui définit son pouvoir d'outre-monde, et celles qui collectionnent les âmes sont rarement réputées pour leur bienveillance. Ainsi, le pouvoir d'un occultiste est défini par la relation qu'il entretient avec son bienfaiteur. Malgré leur magie terrifiante, les occultistes peuvent découvrir que quelqu'un — ou quelque chose — tire les cordes de leur destin."
+    "desc": "Ceux qui ont troqué leur vie — voire leur âme — contre un pouvoir incroyable auprès d'un patron venu d'un autre monde sont appelés occultistes. Ces mortels ont souvent atteint un point de désespoir qui les pousse à ce sacrifice : protéger un être cher, aider leur communauté, assouvir une vengeance, élever leur statut ou servir leurs ambitions. Les entités puissantes qu'ils implorent sont aussi variées que les occultistes eux-mêmes : dieux, esprits, démons ou êtres inconnus même du mortel qui pactise. Chacune possède sa propre sphère d'influence qui définit son pouvoir d'outre-monde, et celles qui collectionnent les âmes sont rarement réputées pour leur bienveillance. Ainsi, le pouvoir d'un occultiste est défini par la relation qu'il entretient avec son bienfaiteur. Malgré leur magie terrifiante, les occultistes peuvent découvrir que quelqu'un — ou quelque chose — tire les cordes de leur destin.",
+    "startingItems": [
+      {
+        "name": "Un gage de la faveur de votre patron ou un grimoire écrit dans une langue oubliée",
+        "qty": 1,
+        "type": "loot",
+        "desc": "Objet de départ de classe (au choix)."
+      }
+    ]
   },
   {
     "id": "5ZnlJ5bEoyOTkUJv",
@@ -161,7 +185,15 @@
       "y7ERWRIpJsdP9Re4"
     ],
     "img": "icons/magic/holy/barrier-shield-winged-cross.webp",
-    "desc": "Les séraphins sont des combattants et soigneurs divins investis d'un dessein sacré. Les royaumes abritent une multitude de divinités, qui instituent autant de séraphins. Leur éthique s'aligne traditionnellement sur le domaine ou les objectifs de leur dieu : défendre les faibles, exercer la vengeance, protéger une terre ou un artefact, ou faire triompher une foi particulière. Certains s'allient à une armée ou à une cité, à la grande satisfaction de leurs dirigeants, mais d'autres croisés combattent les folies du Royaume Mortel. Mieux vaut être l'allié d'un séraphin que son ennemi : ceux qui défient leur dessein en font un adversaire terrifiant."
+    "desc": "Les séraphins sont des combattants et soigneurs divins investis d'un dessein sacré. Les royaumes abritent une multitude de divinités, qui instituent autant de séraphins. Leur éthique s'aligne traditionnellement sur le domaine ou les objectifs de leur dieu : défendre les faibles, exercer la vengeance, protéger une terre ou un artefact, ou faire triompher une foi particulière. Certains s'allient à une armée ou à une cité, à la grande satisfaction de leurs dirigeants, mais d'autres croisés combattent les folies du Royaume Mortel. Mieux vaut être l'allié d'un séraphin que son ennemi : ceux qui défient leur dessein en font un adversaire terrifiant.",
+    "startingItems": [
+      {
+        "name": "Un paquet d’offrandes ou un sceau de votre dieu",
+        "qty": 1,
+        "type": "loot",
+        "desc": "Objet de départ de classe (au choix)."
+      }
+    ]
   },
   {
     "id": "DchOzHcWIJE9FKcR",
@@ -208,7 +240,15 @@
       "wg1H0hROc2acHwZh"
     ],
     "img": "icons/magic/symbols/rune-sigil-horned-white-purple.webp",
-    "desc": "Tous les porteurs de magie innée ne choisissent pas de perfectionner leur art, mais ceux qui le font peuvent devenir des ensorceleurs redoutables. Les dons de ces praticiens se transmettent en famille, même quand celle-ci les ignore ou s'y refuse. Leurs capacités vont de l'élémentaire à l'illusion et au-delà, et beaucoup se regroupent en collectifs selon leurs talents. Devenir un ensorceleur formidable ne consiste pas à acquérir du pouvoir, mais à apprendre à cultiver et contrôler celui que l'on possède déjà. La magie d'un ensorceleur égaré ou indiscipliné est une force véritablement dangereuse."
+    "desc": "Tous les porteurs de magie innée ne choisissent pas de perfectionner leur art, mais ceux qui le font peuvent devenir des ensorceleurs redoutables. Les dons de ces praticiens se transmettent en famille, même quand celle-ci les ignore ou s'y refuse. Leurs capacités vont de l'élémentaire à l'illusion et au-delà, et beaucoup se regroupent en collectifs selon leurs talents. Devenir un ensorceleur formidable ne consiste pas à acquérir du pouvoir, mais à apprendre à cultiver et contrôler celui que l'on possède déjà. La magie d'un ensorceleur égaré ou indiscipliné est une force véritablement dangereuse.",
+    "startingItems": [
+      {
+        "name": "Un orbe murmurant ou un héritage familial",
+        "qty": 1,
+        "type": "loot",
+        "desc": "Objet de départ de classe (au choix)."
+      }
+    ]
   },
   {
     "id": "CvHlkHZfpMiCz5uT",
@@ -251,7 +291,15 @@
       "95QxNZwgyEm1LqdG"
     ],
     "img": "icons/magic/defensive/shield-barrier-blades-teal.webp",
-    "desc": "Les roublards sont des crapules, dans l'attitude comme dans la pratique. Communément perçus comme menteurs et voleurs, les meilleurs d'entre eux traversent le monde dans l'anonymat. À l'affût de l'esprit comme de la lame, les roublards berne leurs ennemis par la manipulation sociale aussi aisément qu'ils crochètent des serrures, escaladent des fenêtres ou portent des coups bas. Ces maîtres de l'artisanat magique manipulent ombre et mouvement, ajoutant à leur arsenal tout un éventail d'outils utiles et mortels. Ils fondent souvent des guildes pour rencontrer de futurs complices, sous-traiter des contrats et perfectionner des compétences secrètes — preuve qu'il existe un honneur chez les voleurs, pour qui sait où chercher."
+    "desc": "Les roublards sont des crapules, dans l'attitude comme dans la pratique. Communément perçus comme menteurs et voleurs, les meilleurs d'entre eux traversent le monde dans l'anonymat. À l'affût de l'esprit comme de la lame, les roublards berne leurs ennemis par la manipulation sociale aussi aisément qu'ils crochètent des serrures, escaladent des fenêtres ou portent des coups bas. Ces maîtres de l'artisanat magique manipulent ombre et mouvement, ajoutant à leur arsenal tout un éventail d'outils utiles et mortels. Ils fondent souvent des guildes pour rencontrer de futurs complices, sous-traiter des contrats et perfectionner des compétences secrètes — preuve qu'il existe un honneur chez les voleurs, pour qui sait où chercher.",
+    "startingItems": [
+      {
+        "name": "Un jeu d’outils de faussaire ou un grappin",
+        "qty": 1,
+        "type": "loot",
+        "desc": "Objet de départ de classe (au choix)."
+      }
+    ]
   },
   {
     "id": "ZNwUTCyGCEcidZFv",
@@ -294,7 +342,15 @@
       "xp0XMjYT85Q7E90o"
     ],
     "img": "icons/creatures/mammals/wolf-howl-moon-black.webp",
-    "desc": "Devenir druide est plus qu'un métier : c'est une vocation pour ceux qui souhaitent apprendre de la magie des espaces sauvages et la protéger. On sous-estime parfois le druide paisible qui cultive la flore en silence, mais ceux qui canalisent les forces indomptées de la nature sont terrifiants à contempler. Les druides cultivent leurs capacités en petits groupes, souvent réunis par une éthique ou un lieu, mais certains choisissent de travailler seuls. Au fil d'années d'étude et de dévouement, ils apprennent à se transformer en bêtes et à façonner la nature elle-même."
+    "desc": "Devenir druide est plus qu'un métier : c'est une vocation pour ceux qui souhaitent apprendre de la magie des espaces sauvages et la protéger. On sous-estime parfois le druide paisible qui cultive la flore en silence, mais ceux qui canalisent les forces indomptées de la nature sont terrifiants à contempler. Les druides cultivent leurs capacités en petits groupes, souvent réunis par une éthique ou un lieu, mais certains choisissent de travailler seuls. Au fil d'années d'étude et de dévouement, ils apprennent à se transformer en bêtes et à façonner la nature elle-même.",
+    "startingItems": [
+      {
+        "name": "Un petit sac de cailloux et d’ossements ou un étrange pendentif trouvé dans la terre",
+        "qty": 1,
+        "type": "loot",
+        "desc": "Objet de départ de classe (au choix)."
+      }
+    ]
   },
   {
     "id": "xCUWwJz4WSthvLfy",
@@ -337,7 +393,15 @@
       "bcNe5qP3o6CKadhK"
     ],
     "img": "icons/weapons/swords/sword-broad-crystal-paired.webp",
-    "desc": "Devenir guerrier exige des années — souvent une vie entière — d'entraînement et de dévouement à la maîtrise des armes et de la violence. Là où beaucoup de combattants ne forgent que leur force, les guerriers comprennent l'importance d'un corps et d'un esprit agiles, ce qui en fait les combattants les plus recherchés des royaumes. Ils trouvent fréquemment emploi dans une armée, une bande de mercenaires ou même une garde royale, mais leur potentiel est gaspillé dans toute position où ils ne peuvent continuer à améliorer et élargir leurs compétences. Les guerriers sont réputés pour leur arme de prédilection : s'interposer entre eux et leur lame serait une grave erreur."
+    "desc": "Devenir guerrier exige des années — souvent une vie entière — d'entraînement et de dévouement à la maîtrise des armes et de la violence. Là où beaucoup de combattants ne forgent que leur force, les guerriers comprennent l'importance d'un corps et d'un esprit agiles, ce qui en fait les combattants les plus recherchés des royaumes. Ils trouvent fréquemment emploi dans une armée, une bande de mercenaires ou même une garde royale, mais leur potentiel est gaspillé dans toute position où ils ne peuvent continuer à améliorer et élargir leurs compétences. Les guerriers sont réputés pour leur arme de prédilection : s'interposer entre eux et leur lame serait une grave erreur.",
+    "startingItems": [
+      {
+        "name": "Le portrait d’un être cher ou une pierre à aiguiser",
+        "qty": 1,
+        "type": "loot",
+        "desc": "Objet de départ de classe (au choix)."
+      }
+    ]
   },
   {
     "id": "0Qw2heB75eXNV4SM",
@@ -380,7 +444,15 @@
       "9zyjac09CXquXQSo"
     ],
     "img": "icons/skills/melee/unarmed-punch-fist-yellow-red.webp",
-    "desc": "Experts du combat à mains nues, les bagarreurs forgent leur corps en une arme mortelle. Qu'ils aient appris par un entraînement formel, auprès d'un mentor ou combat après combat, le processus est toujours rigoureux : ils développent corps et esprit pour n'en faire qu'un. Appréciés pour leur puissance et leur polyvalence, ils rejoignent un groupe ou une cause quand le besoin ou l'envie s'en fait sentir. Le corps du bagarreur étant sa plus forte arme, il cherche constamment de nouveaux défis ou des partenaires d'entraînement pour maintenir ses compétences et enrichir son répertoire de techniques. S'ils peuvent paraître inoffensifs aux yeux de ceux qui n'ont connu que des ennemis armés jusqu'aux dents, les bagarreurs accomplissent souvent plus à poings nus qu'un soldat moyen avec une épée."
+    "desc": "Experts du combat à mains nues, les bagarreurs forgent leur corps en une arme mortelle. Qu'ils aient appris par un entraînement formel, auprès d'un mentor ou combat après combat, le processus est toujours rigoureux : ils développent corps et esprit pour n'en faire qu'un. Appréciés pour leur puissance et leur polyvalence, ils rejoignent un groupe ou une cause quand le besoin ou l'envie s'en fait sentir. Le corps du bagarreur étant sa plus forte arme, il cherche constamment de nouveaux défis ou des partenaires d'entraînement pour maintenir ses compétences et enrichir son répertoire de techniques. S'ils peuvent paraître inoffensifs aux yeux de ceux qui n'ont connu que des ennemis armés jusqu'aux dents, les bagarreurs accomplissent souvent plus à poings nus qu'un soldat moyen avec une épée.",
+    "startingItems": [
+      {
+        "name": "Des bandages de main d’un mentor ou un trophée de tournoi cabossé",
+        "qty": 1,
+        "type": "loot",
+        "desc": "Objet de départ de classe (au choix)."
+      }
+    ]
   },
   {
     "id": "HHAmaNZDicgkill5",
@@ -423,7 +495,15 @@
       "icIkkMKmVmq1WgRz"
     ],
     "img": "icons/magic/light/hand-sparks-smoke-teal.webp",
-    "desc": "Les sorcières sont des praticiennes de la magie qui communient avec les forces de la nature et les entités des royaumes d'au-delà. Elles invoquent leur pouvoir par l'artisanat, mariant le tangible et l'éphémère : sorts lancés, incantations murmurées, talismans façonnés, illusions tissées et autres pratiques personnalisées. Elles protègent leurs alliés et nuisent à leurs ennemis en invoquant des forces supérieures — êtres surnaturels tels qu'ancêtres, divinités ou aspects de la nature. Leur savoir magique se transmet souvent par ces entités ou à travers des générations de praticiennes réunies en petits cercles appelés covens. Les sorcières sont fréquemment craintes et mal comprises, leurs méthodes pouvant paraître mystérieuses, étranges, voire macabres aux non-initiés. Quelle que soit la voie qu'elles empruntent, les sorcières foulent sans peur la frontière entre lumière et ombre."
+    "desc": "Les sorcières sont des praticiennes de la magie qui communient avec les forces de la nature et les entités des royaumes d'au-delà. Elles invoquent leur pouvoir par l'artisanat, mariant le tangible et l'éphémère : sorts lancés, incantations murmurées, talismans façonnés, illusions tissées et autres pratiques personnalisées. Elles protègent leurs alliés et nuisent à leurs ennemis en invoquant des forces supérieures — êtres surnaturels tels qu'ancêtres, divinités ou aspects de la nature. Leur savoir magique se transmet souvent par ces entités ou à travers des générations de praticiennes réunies en petits cercles appelés covens. Les sorcières sont fréquemment craintes et mal comprises, leurs méthodes pouvant paraître mystérieuses, étranges, voire macabres aux non-initiés. Quelle que soit la voie qu'elles empruntent, les sorcières foulent sans peur la frontière entre lumière et ombre.",
+    "startingItems": [
+      {
+        "name": "Un fagot d’herbes séchées ou un petit chaudron en laiton",
+        "qty": 1,
+        "type": "loot",
+        "desc": "Objet de départ de classe (au choix)."
+      }
+    ]
   },
   {
     "id": "BTyfve69LKqoOi9S",
@@ -462,7 +542,15 @@
       "zsUglcU4NgZ8tNgZ"
     ],
     "img": "icons/weapons/bows/shortbow-recurve-yellow-blue.webp",
-    "desc": "Les rôdeurs sont des chasseurs d'une grande compétence qui, malgré leurs aptitudes martiales, mettent rarement leurs talents au service d'une armée. Par la maîtrise du corps et une connaissance profonde des espaces sauvages, ils deviennent des tacticiens rusés, traquant leur proie avec ruse et patience. Beaucoup pistent et combattent aux côtés d'un compagnon animal avec lequel ils ont forgé un puissant lien spirituel. En aiguisant leurs compétences dans la nature, les rôdeurs deviennent des traqueurs experts, aussi susceptibles de prendre leurs ennemis au piège que de les affronter de front."
+    "desc": "Les rôdeurs sont des chasseurs d'une grande compétence qui, malgré leurs aptitudes martiales, mettent rarement leurs talents au service d'une armée. Par la maîtrise du corps et une connaissance profonde des espaces sauvages, ils deviennent des tacticiens rusés, traquant leur proie avec ruse et patience. Beaucoup pistent et combattent aux côtés d'un compagnon animal avec lequel ils ont forgé un puissant lien spirituel. En aiguisant leurs compétences dans la nature, les rôdeurs deviennent des traqueurs experts, aussi susceptibles de prendre leurs ennemis au piège que de les affronter de front.",
+    "startingItems": [
+      {
+        "name": "Un trophée de votre première chasse ou une boussole apparemment brisée",
+        "qty": 1,
+        "type": "loot",
+        "desc": "Objet de départ de classe (au choix)."
+      }
+    ]
   },
   {
     "id": "0EFzupppM47Bl6Yw",
@@ -505,7 +593,15 @@
       "F8uUCjTnvw57oNuQ"
     ],
     "img": "icons/weapons/daggers/dagger-glowing-white.webp",
-    "desc": "Les assassins sont passés maîtres dans l'art d'infliger des blessures mortelles par des frappes chirurgicales. Là où d'autres manient la violence comme un simple moyen, les assassins abordent la mort comme un métier. Beaucoup considèrent leur art comme un commerce digne, sinon sacré, et certains rejoignent des guildes pour perfectionner leur savoir-faire, affiner leurs convictions et gagner leur vie. On fait appel à eux depuis tous les horizons : souverains puissants voulant éviter une guerre ouverte, chefs d'entreprise cherchant à éliminer la concurrence, ou simples particuliers réglant une rancune. L'assassin est souvent l'ultime recours pour tuer ceux que l'on croyait intouchables. Si certains de ces professionnels redoutables détruisent quiconque se dresse sur leur chemin pour de bonnes raisons ou au meilleur prix, d'autres respectent des codes moraux stricts qui dictent leurs cibles. Ceux qui finissent dans le viseur d'un assassin feraient mieux de compter leurs jours."
+    "desc": "Les assassins sont passés maîtres dans l'art d'infliger des blessures mortelles par des frappes chirurgicales. Là où d'autres manient la violence comme un simple moyen, les assassins abordent la mort comme un métier. Beaucoup considèrent leur art comme un commerce digne, sinon sacré, et certains rejoignent des guildes pour perfectionner leur savoir-faire, affiner leurs convictions et gagner leur vie. On fait appel à eux depuis tous les horizons : souverains puissants voulant éviter une guerre ouverte, chefs d'entreprise cherchant à éliminer la concurrence, ou simples particuliers réglant une rancune. L'assassin est souvent l'ultime recours pour tuer ceux que l'on croyait intouchables. Si certains de ces professionnels redoutables détruisent quiconque se dresse sur leur chemin pour de bonnes raisons ou au meilleur prix, d'autres respectent des codes moraux stricts qui dictent leurs cibles. Ceux qui finissent dans le viseur d'un assassin feraient mieux de compter leurs jours.",
+    "startingItems": [
+      {
+        "name": "Une liste de noms dont plusieurs sont barrés ou une fiole de poison inoffensif",
+        "qty": 1,
+        "type": "loot",
+        "desc": "Objet de départ de classe (au choix)."
+      }
+    ]
   },
   {
     "id": "vegl3bFOq3pcFTWT",
@@ -544,6 +640,14 @@
       "XTSODVM8st75Os8M"
     ],
     "img": "icons/tools/instruments/harp-red.webp",
-    "desc": "Les bardes sont les plus charismatiques de tous les royaumes. Maîtres de la captivation, ils se spécialisent dans toutes sortes de performances : chant, instruments de musique, tissage de récits ou humour. Qu'ils se produisent devant un public ou s'adressent à un interlocuteur, les bardes s'épanouissent dans les situations sociales. Les membres de cette profession se lient et s'entraînent dans des écoles ou des guildes, mais un courant d'égocentrisme parcourt la gente bardique. S'ils sont la classe la plus susceptible de rassembler les gens, un barde de mauvaise humeur peut tout aussi aisément déchirer un groupe."
+    "desc": "Les bardes sont les plus charismatiques de tous les royaumes. Maîtres de la captivation, ils se spécialisent dans toutes sortes de performances : chant, instruments de musique, tissage de récits ou humour. Qu'ils se produisent devant un public ou s'adressent à un interlocuteur, les bardes s'épanouissent dans les situations sociales. Les membres de cette profession se lient et s'entraînent dans des écoles ou des guildes, mais un courant d'égocentrisme parcourt la gente bardique. S'ils sont la classe la plus susceptible de rassembler les gens, un barde de mauvaise humeur peut tout aussi aisément déchirer un groupe.",
+    "startingItems": [
+      {
+        "name": "Un roman d’amour ou une lettre jamais ouverte",
+        "qty": 1,
+        "type": "loot",
+        "desc": "Objet de départ de classe (au choix)."
+      }
+    ]
   }
 ]

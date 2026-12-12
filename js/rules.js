@@ -2,6 +2,13 @@
    Importable directement par les vues navigateur ET par la suite de tests Node.js. */
 
 export const TRAIT_KEYS = ['agility', 'strength', 'finesse', 'instinct', 'presence', 'knowledge'];
+export const BARE_BONES_CARD_ID = 'l5D9kq901JDESaXw';
+export const VITALITY_CARD_ID = 'sWUlSPOJEaXyQLCj';
+export const BEASTBOUND_SUBCLASS_ID = 'TIUsIlTS1WkK5vr2';
+
+export function isPermanentVaultCard(cardId) {
+  return cardId === VITALITY_CARD_ID;
+}
 
 export function tierOf(level) {
   const lvl = Number(level) || 1;
@@ -29,7 +36,7 @@ export function armorThresholdBonus({ feature = '', spellcastValue = 0, tier = 1
 
   if (/enchantée|enchanted/.test(f)) {
     // Bonus aux seuils de dégâts égal à votre trait d'Incantation.
-    flat += Math.max(0, Number(spellcastValue) || 0);
+    flat += Number(spellcastValue) || 0;
     detail.push('Incantation');
   }
   if (/éclatante|splintering/.test(f)) {
@@ -56,7 +63,7 @@ export function armorThresholdBonus({ feature = '', spellcastValue = 0, tier = 1
    - Lourde / Heavy               : −1 en Évasion
    - Très lourde / Very Heavy     : −2 en Évasion ; −1 en Agilité
    - Encombrante / Cumbersome     : −1 en Finesse
-   - Massive                      : −1 en Évasion
+   - Massive / Bulky              : −1 en Évasion
    La détection est bilingue et insensible à la casse. */
 export function equipmentPenalty(descriptions = []) {
   const total = { evasion: 0, agility: 0, finesse: 0, parts: [] };
@@ -75,7 +82,7 @@ export function equipmentPenalty(descriptions = []) {
       total.finesse -= 1;
       total.parts.push('Encombrante (−1 Finesse)');
     }
-    if (/\bmassive\b/i.test(d)) {
+    if (/\bmassive\b|\bbulky\b/i.test(d)) {
       total.evasion -= 1;
       total.parts.push('Massive (−1 Évasion)');
     }
@@ -114,16 +121,525 @@ export function multiclassDomainCap(level) {
   return Math.ceil(Math.max(1, Number(level) || 1) / 2);
 }
 
-/* Seuils de dégâts : base d'armure + niveau + bonus d'aptitudes */
-export function calcThresholds(c) {
-  const level = Math.max(1, Number(c?.level) || 1);
-  const baseMajor = Number(c?.armorCard?.baseMajor) || 0;
-  const baseSevere = Number(c?.armorCard?.baseSevere) || 0;
-  const bonus = Number(c?.thresholds?.bonus) || 0;
-  return {
-    major: baseMajor + level + bonus,
-    severe: baseSevere + level + bonus,
+export function resolveSpellcastValue(c, { subclasses = [], effTrait = null, equipMods = null } = {}) {
+  const scTraits = [];
+  const sub = subclasses?.find(s => s.id === c?.subclassId);
+  const mcSubId = c?.multiclassSubclassId || c?.multiclassSubId;
+  const mcSub = mcSubId ? subclasses?.find(s => s.id === mcSubId) : null;
+  if (c?.multiclassed && c?.multiclassSpellcastTrait && TRAIT_KEYS.includes(c.multiclassSpellcastTrait)) {
+    scTraits.push(c.multiclassSpellcastTrait);
+  } else {
+    if (sub?.spellcastTrait) scTraits.push(sub.spellcastTrait);
+    if (c?.multiclassed) {
+      if (mcSub?.spellcastTrait) {
+        scTraits.push(mcSub.spellcastTrait);
+      } else if (c.multiclassClassId) {
+        for (const s of subclasses || []) {
+          if (s.classId === c.multiclassClassId && s.spellcastTrait) scTraits.push(s.spellcastTrait);
+        }
+      }
+    }
+  }
+  const uniqueTraits = [...new Set(scTraits)];
+  if (!uniqueTraits.length) return 0;
+  let traitFn = effTrait;
+  if (typeof traitFn !== 'function') {
+    const mods = equipMods || computeEquipmentModifiers(c);
+    traitFn = (k) => (Number(c?.traits?.[k]) || 0) + (mods.traits?.[k] || 0);
+  }
+  return Math.max(...uniqueTraits.map(k => Number(traitFn(k)) || 0));
+}
+
+export function hasSpellcast(c, subclasses = []) {
+  const sub = subclasses?.find(s => s.id === c?.subclassId);
+  if (sub?.spellcastTrait) return true;
+  if (!c?.multiclassed) return false;
+  if (c?.multiclassSpellcastTrait && TRAIT_KEYS.includes(c.multiclassSpellcastTrait)) return true;
+  const mcSubId = c?.multiclassSubclassId || c?.multiclassSubId;
+  if (mcSubId) {
+    const mcSub = subclasses?.find(s => s.id === mcSubId);
+    if (mcSub?.spellcastTrait) return true;
+  }
+  return false;
+}
+
+export const SUBCLASS_RANK_COUNTS = {
+  // 4 features
+  NAFU9roaVG7f3RNJ: [2, 1, 1], // Call of the Brave
+  XTSODVM8st75Os8M: [2, 1, 1], // Wordsmith
+  M5mpGoAj8LRkylrY: [2, 1, 1], // Divine Wielder
+  y7ERWRIpJsdP9Re4: [1, 1, 2], // Winged Sentinel
+  zsUglcU4NgZ8tNgZ: [2, 1, 1], // Wayfinder
+  icIkkMKmVmq1WgRz: [1, 2, 1], // Moon
+  SUo8NPBPO8aN193u: [2, 1, 1], // Vengeance
+  // 5 features
+  '7dU2iosTyQaig0Sc': [2, 2, 1], // Hedge
+  h161OSIK24Up4qNd: [1, 2, 2], // Nightwalker
+  QdoKFfErTEgx6326: [1, 2, 2], // Martial Artist
+  TIUsIlTS1WkK5vr2: [1, 2, 2], // Beastbound
+  xp0XMjYT85Q7E90o: [2, 2, 1], // Warden of Renewal
+  '4x8jiolc2hhs41dt': [1, 2, 2], // Poisoners Guild
+  // 6 features
+  rKRxFBlkbh9cDK8K: [2, 2, 2], // Stalwart
+  qqQlgCqhOivUFoQn: [2, 2, 2], // School of Knowledge
+  '9zyjac09CXquXQSo': [2, 2, 2], // Juggernaut
+  '4y9Ph7RsCIAbkwTk': [2, 2, 2], // School of War
+  F8uUCjTnvw57oNuQ: [2, 2, 2], // Executioners Guild
+  yA10Wf90HYb0DTbK: [2, 2, 2], // Pact of the Endless
+  TsJSGjecybUfKfpP: [2, 2, 2], // Pact of the Wrathful
+};
+
+const RANK_KEYS = ['foundation', 'specialization', 'mastery'];
+
+export function subclassFeaturesByRank(sub) {
+  const feats = Array.isArray(sub?.features) ? sub.features : [];
+  if (!feats.length) return [];
+  const mapped = SUBCLASS_RANK_COUNTS[sub.id];
+  const counts = (mapped && mapped[0] + mapped[1] + mapped[2] === feats.length)
+    ? mapped
+    : (feats.length === 3 ? [1, 1, 1]
+      : feats.length === 4 ? [2, 1, 1]
+        : feats.length === 5 ? [2, 2, 1]
+          : feats.length === 6 ? [2, 2, 2]
+            : [feats.length, 0, 0]);
+  const out = [];
+  let idx = 0;
+  for (let r = 0; r < 3; r++) {
+    const n = counts[r] || 0;
+    for (let k = 0; k < n && idx < feats.length; k++) {
+      out.push({ ...feats[idx], rank: RANK_KEYS[r], rankIndex: r });
+      idx++;
+    }
+  }
+  while (idx < feats.length) {
+    out.push({ ...feats[idx], rank: 'mastery', rankIndex: 2 });
+    idx++;
+  }
+  return out;
+}
+
+export function unlockedSubclassFeatures(sub, cardCount = 1) {
+  const cards = Math.max(1, Math.min(3, Number(cardCount) || 1));
+  return subclassFeaturesByRank(sub).filter(f => f.rankIndex < cards);
+}
+
+export function hasAncestryAbility(c, enName, frName) {
+  const abs = c?.ancestry?.abilities;
+  if (!Array.isArray(abs)) return false;
+  const enL = String(enName || '').toLowerCase();
+  const frL = String(frName || '').toLowerCase();
+  return abs.some(ab => {
+    if (!ab) return false;
+    const aEn = String(ab.en || '').toLowerCase();
+    const aFr = String(ab.fr || '').toLowerCase();
+    return (enL && (aEn === enL || aFr === enL)) || (frL && (aFr === frL || aEn === frL));
+  });
+}
+
+export function isUnarmored(c) {
+  return !c?.armorId
+    && !c?.armorCard?.compendiumId
+    && !(String(c?.armorCard?.name || '').trim())
+    && !(Number(c?.armorCard?.baseScore) > 0);
+}
+
+export function hasBareBonesActive(c) {
+  return Array.isArray(c?.domainCards) && c.domainCards.some(dc => dc?.cardId === BARE_BONES_CARD_ID && dc.inHand !== false);
+}
+
+export function bareBonesBaseThresholds(level = 1) {
+  const tier = tierOf(level);
+  if (tier === 1) return { major: 9, severe: 19 };
+  if (tier === 2) return { major: 11, severe: 24 };
+  if (tier === 3) return { major: 13, severe: 31 };
+  return { major: 15, severe: 38 };
+}
+
+function deriveArmorModsFromFeature(feature = '') {
+  const f = String(feature || '');
+  if (!f) return null;
+  const out = {};
+  let any = false;
+  if (/\b(?:souple|flexible|grimpante|wall-crawling)\b/i.test(f)) { out.evasion = (out.evasion || 0) + 1; any = true; }
+  if (/\b(?:vigilante|vigilant)\b/i.test(f)) { out.evasion = (out.evasion || 0) + 2; any = true; }
+  if (/\b(?:dor[ée]e|gilded)\b/i.test(f)) { out.traits = { ...(out.traits || {}), presence: 1 }; any = true; }
+  if (/\b(?:contraignante|difficult)\b/i.test(f)) {
+    out.evasion = (out.evasion || 0) - 1;
+    out.traits = { agility: -1, strength: -1, finesse: -1, instinct: -1, presence: -1, knowledge: -1 };
+    any = true;
+  }
+  if (/\b(?:canalisatrice|channeling)\b/i.test(f)) { out.spellcastRoll = (out.spellcastRoll || 0) + 1; any = true; }
+  if (/\b(?:harmonisée|attuned)\b/i.test(f)) { out.maxHandDelta = -1; out.thresholdTierBonus = true; any = true; }
+  if (/\b(?:magnifique|magnificent)\b/i.test(f)) { out.armorScorePresence = true; any = true; }
+  if (/\b(?:très lourde|very heavy)\b/i.test(f)) {
+    out.evasion = (out.evasion || 0) - 2;
+    out.traits = { ...(out.traits || {}), agility: (out.traits?.agility || 0) - 1 };
+    any = true;
+  } else if (/\b(?:lourde|heavy)\b/i.test(f)) {
+    out.evasion = (out.evasion || 0) - 1;
+    any = true;
+  }
+  if (/\b(?:encombrante|cumbersome)\b/i.test(f)) {
+    out.traits = { ...(out.traits || {}), finesse: (out.traits?.finesse || 0) - 1 };
+    any = true;
+  }
+  if (/\b(?:massive|bulky)\b/i.test(f)) {
+    out.evasion = (out.evasion || 0) - 1;
+    any = true;
+  }
+  return any ? out : null;
+}
+
+function deriveWeaponModsFromFeature(feature = '') {
+  const f = String(feature || '');
+  if (!f) return null;
+  const out = {};
+  let any = false;
+  if (/\b(?:barrière|barrier)\b/i.test(f)) {
+    const m = f.match(/\+(\d+)/);
+    out.armorScore = m ? +m[1] : 2;
+    out.evasion = -1;
+    any = true;
+  }
+  if (/\b(?:protectrice|protective)\b/i.test(f)) {
+    const m = f.match(/\+(\d+)/);
+    out.armorScore = m ? +m[1] : 1;
+    any = true;
+  }
+  if (/\b(?:double usage|double duty)\b/i.test(f)) {
+    out.armorScore = 1;
+    out.primaryMeleeDamage = 1;
+    any = true;
+  }
+  if (/\b(?:fiable|reliable)\b/i.test(f)) { out.attackBonus = 1; any = true; }
+  if (/\b(?:fidèle|trusty)\b/i.test(f)) { out.primaryAttackBonus = 1; any = true; }
+  if (/\b(?:matelassée|padded)\b/i.test(f)) {
+    const m = f.match(/\+(\d+)/);
+    out.thresholdsBonus = m ? +m[1] : 2;
+    any = true;
+  }
+  if (/\b(?:liée|bonded)\b/i.test(f)) { out.damageLevelBonus = true; any = true; }
+  if (/\b(?:aile acérée|sharpwing)\b/i.test(f)) { out.damageAgilityBonus = true; any = true; }
+  if (/\b(?:pompeuse|pompous)\b/i.test(f)) { out.maxPresence = 0; any = true; }
+  if (/\b(?:intrépide|brave)\b/i.test(f)) { out.evasion = -1; out.severeThresholdBonus = 3; any = true; }
+  if (/\b(?:incendiaire|incendiary|destructrice|destructive)\b/i.test(f)) {
+    out.traits = { ...(out.traits || {}), agility: -1 };
+    any = true;
+  }
+  if (/\b(?:très lourde|very heavy)\b/i.test(f)) {
+    out.evasion = (out.evasion || 0) - 2;
+    out.traits = { ...(out.traits || {}), agility: (out.traits?.agility || 0) - 1 };
+    any = true;
+  } else if (/\b(?:lourde|heavy)\b/i.test(f)) {
+    out.evasion = (out.evasion || 0) - 1;
+    any = true;
+  }
+  if (/\b(?:encombrante|cumbersome)\b/i.test(f)) {
+    out.traits = { ...(out.traits || {}), finesse: (out.traits?.finesse || 0) - 1 };
+    any = true;
+  }
+  if (/\b(?:massive|bulky)\b/i.test(f)) {
+    out.evasion = (out.evasion || 0) - 1;
+    any = true;
+  }
+  return any ? out : null;
+}
+
+export function getWeaponModifiers(w, weapons = []) {
+  if (!w) return {};
+  if (w.customFeature) return deriveWeaponModsFromFeature(w.feature) || {};
+  if (isPlainObject(w.modifiers)) return w.modifiers;
+  if (w.compendiumId && Array.isArray(weapons) && weapons.length) {
+    const def = weapons.find(x => x.id === w.compendiumId);
+    if (isPlainObject(def?.modifiers)) return def.modifiers;
+  }
+  return deriveWeaponModsFromFeature(w.feature) || {};
+}
+
+export function getArmorModifiers(c, armors = []) {
+  if (!c || isUnarmored(c)) return {};
+  const ac = c.armorCard || {};
+  if (ac.customFeature) return deriveArmorModsFromFeature(ac.feature) || {};
+  if (isPlainObject(ac.modifiers)) return ac.modifiers;
+  const cid = ac.compendiumId || c.armorId;
+  if (cid && Array.isArray(armors) && armors.length) {
+    const def = armors.find(a => a.id === cid);
+    if (isPlainObject(def?.modifiers)) return def.modifiers;
+  }
+  return deriveArmorModsFromFeature(ac.feature) || {};
+}
+
+export function computeEquipmentModifiers(c, { weapons = [], armors = [] } = {}) {
+  const mods = {
+    evasion: 0,
+    traits: { agility: 0, strength: 0, finesse: 0, instinct: 0, presence: 0, knowledge: 0 },
+    spellcastRoll: 0,
+    maxHandDelta: 0,
+    armorScore: 0,
+    armorScorePresence: false,
+    thresholdsBonus: 0,
+    severeThresholdBonus: 0,
+    primaryMeleeDamageFromSecondary: 0,
+    primaryAttackFromSecondary: 0,
+    parts: [],
   };
+  const applyObj = (src, label) => {
+    if (!src) return;
+    if (src.evasion) { mods.evasion += Number(src.evasion) || 0; mods.parts.push(`${label} (${formatSigned(src.evasion)} Évasion)`); }
+    if (isPlainObject(src.traits)) {
+      for (const k of TRAIT_KEYS) {
+        const d = Number(src.traits[k]) || 0;
+        if (d) { mods.traits[k] += d; mods.parts.push(`${label} (${formatSigned(d)} ${k})`); }
+      }
+    }
+    if (src.spellcastRoll) { mods.spellcastRoll += Number(src.spellcastRoll) || 0; mods.parts.push(`${label} (${formatSigned(src.spellcastRoll)} Incantation)`); }
+    if (src.maxHandDelta) { mods.maxHandDelta += Number(src.maxHandDelta) || 0; mods.parts.push(`${label} (${formatSigned(src.maxHandDelta)} main)`); }
+    if (src.armorScore) { mods.armorScore += Number(src.armorScore) || 0; mods.parts.push(`${label} (+${src.armorScore} Armure)`); }
+    if (src.armorScorePresence) { mods.armorScorePresence = true; mods.parts.push(`${label} (+Présence Armure)`); }
+    if (src.thresholdsBonus) { mods.thresholdsBonus += Number(src.thresholdsBonus) || 0; mods.parts.push(`${label} (+${src.thresholdsBonus} seuils)`); }
+    if (src.severeThresholdBonus) { mods.severeThresholdBonus += Number(src.severeThresholdBonus) || 0; mods.parts.push(`${label} (+${src.severeThresholdBonus} seuil Grave)`); }
+  };
+
+  if (c && !isUnarmored(c)) {
+    const arMods = getArmorModifiers(c, armors);
+    applyObj(arMods, c.armorCard?.name || 'Armure');
+  }
+  const equippedWeapons = (c?.weapons || []).filter(w => (w.state || 'active') !== 'inventory' && (w.primary || w.secondary));
+  for (const w of equippedWeapons) {
+    const wm = getWeaponModifiers(w, weapons);
+    applyObj(wm, w.name || 'Arme');
+    if (w.secondary && wm.primaryMeleeDamage) {
+      mods.primaryMeleeDamageFromSecondary += Number(wm.primaryMeleeDamage) || 0;
+    }
+    if (w.secondary && wm.primaryAttackBonus) {
+      mods.primaryAttackFromSecondary += Number(wm.primaryAttackBonus) || 0;
+    }
+  }
+  return mods;
+}
+
+export function resolveWeaponCombatStats(c, w, { weapons = [], armors = [], equipMods = null, effTrait = null, activeBf = null } = {}) {
+  if (!w) return { atkBonus: 0, dmgExtra: 0, traitMod: 0, totalAtkMod: 0, totalDmgBonus: 0, pompousBlocked: false };
+  const mods = equipMods || computeEquipmentModifiers(c, { weapons, armors });
+  const traitFn = typeof effTrait === 'function'
+    ? effTrait
+    : (k) => (Number(c?.traits?.[k]) || 0) + (activeBf && activeBf.trait === k ? (activeBf.traitBonus || 0) : 0) + (mods.traits?.[k] || 0);
+  const wm = getWeaponModifiers(w, weapons);
+  const traitMod = Number(traitFn(w.trait)) || 0;
+  const atkBonus = (Number(wm.attackBonus) || 0)
+    + (w.primary ? ((Number(wm.primaryAttackBonus) || 0) + (mods.primaryAttackFromSecondary || 0)) : 0);
+  const isMelee = /mêl[ée]e|melee/i.test(String(w.range || ''));
+  const dmgExtra = (wm.damageLevelBonus ? Math.max(1, Number(c?.level) || 1) : 0)
+    + (wm.damageAgilityBonus ? (Number(traitFn('agility')) || 0) : 0)
+    + (w.primary && isMelee ? (mods.primaryMeleeDamageFromSecondary || 0) : 0);
+  const pompousBlocked = wm.maxPresence === 0 && (Number(traitFn('presence')) || 0) > 0;
+  return {
+    atkBonus,
+    dmgExtra,
+    traitMod,
+    totalAtkMod: traitMod + atkBonus,
+    totalDmgBonus: (parseInt(w.dmgBonus, 10) || 0) + dmgExtra,
+    pompousBlocked,
+  };
+}
+
+export function calcMaxLoadout(c, { weapons = [], armors = [], equipMods = null } = {}) {
+  const mods = equipMods || computeEquipmentModifiers(c, { weapons, armors });
+  return Math.max(1, 5 + (mods.maxHandDelta || 0));
+}
+
+export const COMPANION_UPGRADES = [
+  { id: 'viciousDie', fr: 'Féroce (dé +1 cran)', en: 'Vicious (Die +1 step)', descFr: 'Augmente le dé de dégâts du compagnon (d6 → d8 → d10 → d12).', descEn: 'Increases companion damage die step (d6 → d8 → d10 → d12).' },
+  { id: 'viciousCount', fr: 'Féroce (+1 dé de dégâts)', en: 'Vicious (+1 damage die)', descFr: 'Ajoute +1 dé aux dégâts du compagnon (base 1 dé).', descEn: 'Adds +1 damage die to companion attacks (starts at 1 die).' },
+  { id: 'viciousRange', fr: 'Féroce (portée +1 cran)', en: 'Vicious (Range +1 step)', descFr: 'Augmente la portée d’attaque (Mêlée → Très proche → Proche → Éloignée).', descEn: 'Increases attack range (Melee → Very Close → Close → Far).' },
+  { id: 'aware', fr: 'Vigilant (+2 Évasion)', en: 'Aware (+2 Evasion)', descFr: 'Ajoute +2 à l’Évasion du compagnon.', descEn: 'Adds +2 to companion Evasion.' },
+  { id: 'resilient', fr: 'Résilient (+1 Stress)', en: 'Resilient (+1 Stress)', descFr: 'Ajoute +1 emplacement de Stress au compagnon.', descEn: 'Adds +1 companion Stress slot.' },
+  { id: 'intelligent', fr: 'Perspicace (+1 Expérience)', en: 'Intelligent (+1 Experience)', descFr: 'Ajoute +1 permanent aux Expériences du compagnon.', descEn: 'Adds a permanent +1 bonus to companion Experiences.' },
+  { id: 'light', fr: 'Lumière dans l’ombre (+1 Espoir)', en: 'Light in the Dark (+1 Hope)', descFr: 'Fournit 1 emplacement d’Espoir supplémentaire utilisable par le PJ.', descEn: 'Provides 1 additional Hope slot for your character.' },
+  { id: 'comforts', fr: 'Réconfort animal', en: 'Creature Comforts', descFr: '1×/repos, apaisez 1 Stress chacun ou gagnez 1 Espoir.', descEn: 'Once per rest, gain a Hope or clear a Stress each.' },
+  { id: 'armored', fr: 'Cuirassé', en: 'Armored', descFr: 'Marquez 1 Stress du compagnon à la place d’un emplacement d’armure.', descEn: 'Mark a companion Stress instead of marking an Armor Slot.' },
+  { id: 'bonded', fr: 'Lié', en: 'Bonded', descFr: 'Renforce les attaques combinées (+1 dégâts / aide en situation critique).', descEn: 'Bolsters coordinated attacks (+1 damage / aid).' },
+];
+
+const COMP_RANGE_FR = ['Mêlée', 'Très proche', 'Proche', 'Éloignée'];
+export function calcCompanionStats(c) {
+  const comp = c?.companion;
+  if (!comp) return null;
+  const ups = Array.isArray(comp.upgrades) ? comp.upgrades : [];
+  const countOf = (id) => ups.filter(x => x === id).length;
+  let dice = String(comp.dice || 'd6').toLowerCase();
+  const dieSteps = countOf('viciousDie');
+  for (let i = 0; i < dieSteps; i++) dice = nextDieStep(dice);
+  const diceCount = Math.max(1, 1 + countOf('viciousCount'));
+  const dmgBonus = countOf('bonded');
+  const evasion = Math.max(1, Math.min(30, (Number(comp.evasion) || 10) + (countOf('aware') * 2)));
+  const stressMax = Math.max(1, Math.min(12, (Number(comp.stress?.max) || 3) + countOf('resilient')));
+  const expBonus = countOf('intelligent');
+  const hopeBonus = countOf('light') > 0 ? 1 : 0;
+  let range = comp.range || 'Mêlée';
+  const rangeSteps = countOf('viciousRange');
+  if (rangeSteps > 0) {
+    const idx = COMP_RANGE_FR.findIndex(r => r.toLowerCase() === range.toLowerCase())
+      >= 0 ? COMP_RANGE_FR.findIndex(r => r.toLowerCase() === range.toLowerCase()) : 0;
+    range = COMP_RANGE_FR[Math.min(COMP_RANGE_FR.length - 1, idx + rangeSteps)];
+  }
+  return {
+    dice,
+    diceCount,
+    dmgBonus,
+    evasion,
+    stressMax,
+    expBonus,
+    hopeBonus,
+    range,
+    upgrades: ups,
+  };
+}
+
+export function resolveBeastform(bfMeta, savedBf, beastforms = [], traits = {}) {
+  if (!bfMeta) return null;
+  if (bfMeta.hybrid) {
+    const maxBases = bfMeta.tier >= 4 ? 3 : 2;
+    const maxAdv = bfMeta.tier >= 4 ? 5 : 4;
+    const maxFeats = bfMeta.tier >= 4 ? 3 : 2;
+    const baseIds = Array.isArray(savedBf?.baseIds)
+      ? savedBf.baseIds.filter(id => typeof id === 'string').slice(0, maxBases)
+      : [];
+    const selectedBases = baseIds
+      .map(id => beastforms.find(b => b.id === id && !b.hybrid && !b.evolved && b.trait !== 'variable' && b.tier <= (bfMeta.tier >= 4 ? 3 : 2)))
+      .filter(Boolean);
+    const allowedTraits = new Set(['strength', ...selectedBases.map(b => b.trait).filter(t => t && t !== 'variable')]);
+    const trait = (savedBf?.trait && allowedTraits.has(savedBf.trait))
+      ? savedBf.trait
+      : (selectedBases[0]?.trait || bfMeta.trait || 'strength');
+    const poolAdv = selectedBases.flatMap(b => b.advantages || []);
+    const pickedAdv = Array.isArray(savedBf?.advantages) && savedBf.advantages.length
+      ? savedBf.advantages.filter(a => !poolAdv.length || poolAdv.includes(a)).slice(0, maxAdv)
+      : (selectedBases.length ? poolAdv.slice(0, maxAdv) : (bfMeta.advantages || []));
+    const poolFeats = selectedBases.flatMap(b => (b.features || []).map(f => ({ ...f, _baseId: b.id })));
+    const pickedFeats = Array.isArray(savedBf?.features) && savedBf.features.length
+      ? savedBf.features.slice(0, maxFeats)
+      : poolFeats.slice(0, maxFeats).map(({ name, desc }) => ({ name, desc }));
+    return {
+      ...bfMeta,
+      fr: selectedBases.length ? `${bfMeta.fr} (${selectedBases.map(b => b.fr).join(' + ')})` : bfMeta.fr,
+      examples: selectedBases.length ? selectedBases.map(b => b.fr).join(' + ') : bfMeta.examples,
+      trait,
+      advantages: pickedAdv,
+      features: [...(bfMeta.features || []), ...pickedFeats],
+      baseIds: selectedBases.map(b => b.id),
+    };
+  }
+  if (bfMeta.trait !== 'variable' && bfMeta.dmgDice !== 'variable') return bfMeta;
+  const baseBf = savedBf?.baseId
+    ? beastforms.find(b => b.id === savedBf.baseId && b.trait !== 'variable')
+    : null;
+  if (baseBf) {
+    return {
+      ...bfMeta,
+      fr: `${bfMeta.fr} (${baseBf.fr})`,
+      examples: baseBf.examples || bfMeta.examples,
+      trait: baseBf.trait,
+      traitBonus: (baseBf.traitBonus || 0) + (bfMeta.traitBonus || 0),
+      evasionBonus: (baseBf.evasionBonus || 0) + (bfMeta.evasionBonus || 0),
+      range: baseBf.range || bfMeta.range || 'Mêlée',
+      dmgDice: bfMeta.tier >= 4 ? nextDieStep(baseBf.dmgDice) : (baseBf.dmgDice || 'd6'),
+      dmgBonus: (baseBf.dmgBonus || 0) + (bfMeta.dmgBonus || 0),
+      dmgType: baseBf.dmgType || bfMeta.dmgType || 'phy',
+      advantages: baseBf.advantages || bfMeta.advantages || [],
+      features: [...(bfMeta.features || []), ...(baseBf.features || [])],
+      baseId: baseBf.id,
+    };
+  }
+  const bestTrait = TRAIT_KEYS.reduce((best, k) => ((traits?.[k] || 0) > (traits?.[best] || 0) ? k : best), 'agility');
+  return {
+    ...bfMeta,
+    trait: bestTrait,
+    dmgDice: bfMeta.tier >= 4 ? 'd10' : 'd8',
+  };
+}
+
+export function calcArmorScore(c, ctx = {}) {
+  const mods = ctx.equipMods || computeEquipmentModifiers(c, ctx);
+  const bareBones = isUnarmored(c) && hasBareBonesActive(c);
+  const strVal = typeof ctx.effTrait === 'function'
+    ? (Number(ctx.effTrait('strength')) || 0)
+    : ((Number(c?.traits?.strength) || 0) + (mods.traits?.strength || 0));
+  const presVal = typeof ctx.effTrait === 'function'
+    ? (Number(ctx.effTrait('presence')) || 0)
+    : ((Number(c?.traits?.presence) || 0) + (mods.traits?.presence || 0));
+  const base = bareBones
+    ? Math.max(0, 3 + strVal)
+    : Math.max(0, Number(c?.armorCard?.baseScore) || 0);
+  const stoneskin = hasAncestryAbility(c, 'Stoneskin', 'Peau de pierre') ? 1 : 0;
+  const magnificent = mods.armorScorePresence ? Math.max(0, presVal) : 0;
+  const weaponArmor = mods.armorScore || 0;
+  return Math.max(0, Math.min(12, base + stoneskin + magnificent + weaponArmor));
+}
+
+export function armorBonusForChar(c, { subclasses = [], effTrait = null, spellcastValue, weapons = [], armors = [], equipMods = null } = {}) {
+  const level = Math.max(1, Number(c?.level) || 1);
+  const mods = equipMods || computeEquipmentModifiers(c, { weapons, armors });
+  const armMax = calcArmorScore(c, { weapons, armors, equipMods: mods, effTrait });
+  const resolvedSpellcast = spellcastValue !== undefined
+    ? (Number(spellcastValue) || 0)
+    : resolveSpellcastValue(c, { subclasses, effTrait, equipMods: mods });
+  return armorThresholdBonus({
+    feature: isUnarmored(c) ? '' : (c?.armorCard?.feature || ''),
+    spellcastValue: resolvedSpellcast,
+    tier: tierOf(level),
+    armorMax: armMax,
+    armorUsed: Number(c?.armorSlots?.used) || 0,
+  });
+}
+
+/* Seuils de dégâts : base d'armure (ou Os Nus) + niveau + bonus manuel + bonus automatique (armure + équipement + ascendance) */
+export function calcThresholdsDetail(c, ctx = {}) {
+  const level = Math.max(1, Number(c?.level) || 1);
+  const prof = Math.max(1, Number(c?.proficiency) || 1);
+  const mods = ctx.equipMods || computeEquipmentModifiers(c, ctx);
+  const bareBones = isUnarmored(c) && hasBareBonesActive(c);
+  const bbBase = bareBones ? bareBonesBaseThresholds(level) : null;
+  const baseMajor = bbBase ? bbBase.major : (Number(c?.armorCard?.baseMajor) || 0);
+  const baseSevere = bbBase ? bbBase.severe : (Number(c?.armorCard?.baseSevere) || 0);
+  const manualBonus = Number(c?.thresholds?.bonus) || 0;
+  const ab = armorBonusForChar(c, { ...ctx, equipMods: mods });
+  const parts = [...ab.parts];
+  let equipThresh = 0;
+  if (mods.thresholdsBonus) {
+    equipThresh += mods.thresholdsBonus;
+    parts.push(`Équipement (+${mods.thresholdsBonus})`);
+  }
+  const severeOnlyBonus = mods.severeThresholdBonus || 0;
+  if (severeOnlyBonus) {
+    parts.push(`Intrépide (+${severeOnlyBonus} Grave)`);
+  }
+  let ancestryBonus = 0;
+  if (hasAncestryAbility(c, 'Shell', 'Carapace')) {
+    ancestryBonus += prof;
+    parts.push(`Carapace (+${prof})`);
+  }
+  if (hasAncestryAbility(c, 'Stoneskin', 'Peau de pierre')) {
+    ancestryBonus += 1;
+    parts.push('Peau de pierre (+1)');
+  }
+  const autoBonus = ab.bonus + equipThresh + ancestryBonus;
+  const totalBonus = manualBonus + autoBonus;
+  return {
+    major: baseMajor + level + totalBonus,
+    severe: baseSevere + level + totalBonus + severeOnlyBonus,
+    baseMajor,
+    baseSevere,
+    bareBones,
+    autoBonus,
+    severeOnlyBonus,
+    autoParts: parts,
+  };
+}
+
+export function calcThresholds(c, ctx = {}) {
+  const { major, severe } = calcThresholdsDetail(c, ctx);
+  return { major, severe };
 }
 
 /* Classification des dégâts reçus selon le SRD 2.0 (p. 50) :
@@ -290,9 +806,40 @@ export function sanitizeId(val, fallback = '') {
   return SAFE_ID_RE.test(s) ? s : fallback;
 }
 
+function sanitizeModifiers(m) {
+  if (!isPlainObject(m)) return null;
+  const out = {};
+  if (m.evasion !== undefined) out.evasion = clampNum(m.evasion, 0, -10, 10);
+  if (isPlainObject(m.traits)) {
+    const tr = {};
+    for (const k of TRAIT_KEYS) {
+      if (m.traits[k] !== undefined) tr[k] = clampNum(m.traits[k], 0, -10, 10);
+    }
+    if (Object.keys(tr).length) out.traits = tr;
+  }
+  if (m.spellcastRoll !== undefined) out.spellcastRoll = clampNum(m.spellcastRoll, 0, -10, 10);
+  if (m.maxHandDelta !== undefined) out.maxHandDelta = clampNum(m.maxHandDelta, 0, -5, 5);
+  if (m.armorScore !== undefined) out.armorScore = clampNum(m.armorScore, 0, -10, 12);
+  if (m.armorScorePresence) out.armorScorePresence = true;
+  if (m.thresholdTierBonus) out.thresholdTierBonus = true;
+  if (m.thresholdSpellcastBonus) out.thresholdSpellcastBonus = true;
+  if (m.thresholdFreeSlotsBonus) out.thresholdFreeSlotsBonus = true;
+  if (m.thresholdLastSlotBonus !== undefined) out.thresholdLastSlotBonus = clampNum(m.thresholdLastSlotBonus, 0, 0, 10);
+  if (m.attackBonus !== undefined) out.attackBonus = clampNum(m.attackBonus, 0, -10, 10);
+  if (m.primaryAttackBonus !== undefined) out.primaryAttackBonus = clampNum(m.primaryAttackBonus, 0, -10, 10);
+  if (m.primaryMeleeDamage !== undefined) out.primaryMeleeDamage = clampNum(m.primaryMeleeDamage, 0, -10, 10);
+  if (m.thresholdsBonus !== undefined) out.thresholdsBonus = clampNum(m.thresholdsBonus, 0, -10, 20);
+  if (m.severeThresholdBonus !== undefined) out.severeThresholdBonus = clampNum(m.severeThresholdBonus, 0, -10, 20);
+  if (m.damageLevelBonus) out.damageLevelBonus = true;
+  if (m.damageAgilityBonus) out.damageAgilityBonus = true;
+  if (m.maxPresence !== undefined) out.maxPresence = clampNum(m.maxPresence, 0, -9, 9);
+  return Object.keys(out).length ? out : null;
+}
+
 function sanitizeWeapon(w) {
   const dice = typeof w.dice === 'string' && ALLOWED_WEAPON_DICE.has(w.dice.toLowerCase()) ? w.dice.toLowerCase() : 'd6';
   const trait = typeof w.trait === 'string' && TRAIT_KEYS.includes(w.trait) ? w.trait : 'agility';
+  const mods = sanitizeModifiers(w.modifiers);
   return {
     uid: sanitizeId(w.uid) || ('w' + Math.random().toString(36).slice(2, 10)),
     compendiumId: typeof w.compendiumId === 'string' ? w.compendiumId.slice(0, 120) : null,
@@ -307,6 +854,7 @@ function sanitizeWeapon(w) {
     state: w.state === 'inventory' ? 'inventory' : 'active',
     primary: Boolean(w.primary),
     secondary: Boolean(w.secondary) && !Boolean(w.primary),
+    ...(mods ? { modifiers: mods } : {}),
     ...(w.customName ? { customName: true } : {}),
     ...(w.customStats ? { customStats: true } : {}),
     ...(w.customFeature ? { customFeature: true } : {}),
@@ -354,10 +902,26 @@ function sanitizeBeastform(bf) {
     fr: typeof bf.fr === 'string' ? bf.fr.slice(0, 160) : '',
   };
   if (typeof bf.baseId === 'string' && bf.baseId) out.baseId = bf.baseId.slice(0, 120);
+  if (Array.isArray(bf.baseIds)) {
+    const cleanIds = bf.baseIds.filter(x => typeof x === 'string' && x.trim()).slice(0, 3).map(x => x.slice(0, 120));
+    if (cleanIds.length) out.baseIds = cleanIds;
+  }
+  if (typeof bf.trait === 'string' && TRAIT_KEYS.includes(bf.trait)) out.trait = bf.trait;
+  if (Array.isArray(bf.advantages)) {
+    const cleanAdv = bf.advantages.filter(x => typeof x === 'string' && x.trim()).slice(0, 6).map(x => x.slice(0, 160));
+    if (cleanAdv.length) out.advantages = cleanAdv;
+  }
+  if (Array.isArray(bf.features)) {
+    const cleanFeats = bf.features
+      .filter(f => isPlainObject(f) && typeof f.name === 'string')
+      .slice(0, 4)
+      .map(f => ({ name: f.name.slice(0, 160), desc: typeof f.desc === 'string' ? f.desc.slice(0, 2000) : '' }));
+    if (cleanFeats.length) out.features = cleanFeats;
+  }
   return out;
 }
 
-const EXTRA_CHAR_KEYS = ['className', 'subclassName', 'hopeAbility', 'multiclassClassId', 'gold'];
+const EXTRA_CHAR_KEYS = ['className', 'subclassName', 'hopeAbility', 'multiclassClassId', 'multiclassSubclassId', 'multiclassSubId', 'multiclassSpellcastTrait', 'multiclassTier', 'transformationId', 'gold'];
 
 function sanitizeAncestry(anc) {
   if (!isPlainObject(anc)) return null;
@@ -468,14 +1032,17 @@ export function sanitizeCharacter(rawObj, blankTemplate) {
 
   /* Normalisation des types : un JSON importé peut contenir des chaînes,
      des tableaux ou des null à la place des nombres attendus par les vues. */
-  for (const k of ['name', 'pronouns', 'heritage', 'subclassText', 'transformation', 'classFeature', 'hopeFeature', 'notes', 'className']) {
+  for (const k of ['name', 'pronouns', 'heritage', 'subclassText', 'transformation', 'transformationId', 'classFeature', 'hopeFeature', 'notes', 'className']) {
     if (typeof obj[k] !== 'string') obj[k] = typeof obj[k] === 'number' ? String(obj[k]) : '';
   }
   obj.portrait = sanitizePortrait(obj.portrait);
-  for (const k of ['classId', 'subclassId', 'multiclassClassId', 'primaryWeaponId', 'secondaryWeaponId', 'armorId']) {
+  for (const k of ['classId', 'subclassId', 'multiclassClassId', 'multiclassSubclassId', 'multiclassSubId', 'multiclassSpellcastTrait', 'primaryWeaponId', 'secondaryWeaponId', 'armorId']) {
     if (obj[k] !== null && obj[k] !== undefined) {
       obj[k] = typeof obj[k] === 'string' ? obj[k].slice(0, 120) : null;
     }
+  }
+  if (obj.multiclassSpellcastTrait && !TRAIT_KEYS.includes(obj.multiclassSpellcastTrait)) {
+    obj.multiclassSpellcastTrait = null;
   }
   obj.level = clampNum(obj.level, 1, 1, 10);
   obj.proficiency = clampNum(obj.proficiency, 1, 1, 6);
@@ -484,6 +1051,9 @@ export function sanitizeCharacter(rawObj, blankTemplate) {
   obj.shortRestsSinceLong = clampNum(obj.shortRestsSinceLong, 0, 0, 99);
   obj.subcardCount = clampNum(obj.subcardCount, 0, 0, 6);
   obj.multiclassed = Boolean(obj.multiclassed);
+  obj.multiclassTier = (obj.multiclassTier === null || obj.multiclassTier === undefined || obj.multiclassTier === '')
+    ? null
+    : clampNum(obj.multiclassTier, 3, 2, 4);
   obj.customClassFeature = Boolean(obj.customClassFeature);
 
   if (!isPlainObject(obj.traits)) obj.traits = {};
@@ -515,6 +1085,7 @@ export function sanitizeCharacter(rawObj, blankTemplate) {
     obj.stress.unlocked = 0;
   }
   const armorTpl = isPlainObject(blankTemplate.armorCard) ? blankTemplate.armorCard : {};
+  const arMods = isPlainObject(obj.armorCard) ? sanitizeModifiers(obj.armorCard.modifiers) : null;
   obj.armorCard = {
     ...armorTpl,
     ...(isPlainObject(obj.armorCard) ? {
@@ -524,6 +1095,7 @@ export function sanitizeCharacter(rawObj, blankTemplate) {
       baseMajor: clampNum(obj.armorCard.baseMajor, 0, 0, 40),
       baseSevere: clampNum(obj.armorCard.baseSevere, 0, 0, 60),
       feature: typeof obj.armorCard.feature === 'string' ? obj.armorCard.feature : '',
+      ...(arMods ? { modifiers: arMods } : {}),
       ...(obj.armorCard.customName ? { customName: true } : {}),
       ...(obj.armorCard.customStats ? { customStats: true } : {}),
       ...(obj.armorCard.customFeature ? { customFeature: true } : {}),

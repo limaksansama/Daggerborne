@@ -169,7 +169,7 @@
       },
       {
         "name": "Webslinger",
-        "desc": "You can create a strong web material useful for both adventuring and battle. The web is resilient enough to support one creature. You can temporarily Restrain a target within Close range by succeeding on a Finesse Roll against them. TIER 2"
+        "desc": "You can create a strong web material useful for both adventuring and battle. The web is resilient enough to support one creature. You can temporarily Restrain a target within Close range by succeeding on a Finesse Roll against them."
       }
     ]
   },
@@ -343,7 +343,7 @@
       },
       {
         "name": "Hollow Bones",
-        "desc": "You gain a −2 penalty to your damage thresholds. TIER 3"
+        "desc": "You gain a −2 penalty to your damage thresholds."
       }
     ]
   },
@@ -507,7 +507,7 @@
     "features": [
       {
         "name": "Hybrid Features",
-        "desc": "To transform into this creature, mark an additional Stress. Choose any two Beastform options from Tiers 1–2. Choose a total of four advantages and two features from those options. TIER 4"
+        "desc": "To transform into this creature, mark an additional Stress. Choose any two Beastform options from Tiers 1–2. Choose a total of four advantages and two features from those options."
       }
     ]
   },
@@ -679,7 +679,7 @@
     "features": [
       {
         "name": "Hybrid Features",
-        "desc": "To transform into this creature, mark 2 additional Stress. Choose any three Beastform options from Tiers 1-3. Choose a total of five advantages and three features from those options. GUARDIAN The title of guardian represents an array of martial professions, speaking more to their moral compass and unshakeable fortitude than the means by which they fight. While many guardians join groups of militants for either a country or cause, they’re more likely to follow those few they truly care for, majority be damned. Guardians are known for fighting with remarkable ferocity even against overwhelming odds, defending their cohort above all else. Woe betide those who harm the ally of a guardian, as the guardian will answer this injury in kind. DOMAINS – Valor & Blade STARTING EVASION – 9 STARTING HIT POINTS – 7 CLASS ITEMS – A totem from your mentor or a secret key GUARDIAN’S HOPE FEATURE"
+        "desc": "To transform into this creature, mark 2 additional Stress. Choose any three Beastform options from Tiers 1-3. Choose a total of five advantages and three features from those options."
       }
     ]
   }

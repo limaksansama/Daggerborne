@@ -57,7 +57,7 @@
         "desc": "Obtenez un bonus permanent de +1 à votre Évasion. Vous pouvez utiliser votre capacité \"Pas de l'ombre\" pour vous déplacer à portée Très éloignée."
       },
       {
-        "name": "Numéro",
+        "name": "Numéro de disparition",
         "desc": "Marquez un Stress pour devenir Voilé à tout moment. Lorsque vous êtes Voilé par cette capacité, vous effacez automatiquement la condition Entravé si vous l'avez. Vous restez Voilé de cette manière jusqu'à ce que vous jetiez avec Peur ou jusqu'à votre prochain repos."
       }
     ],
@@ -81,7 +81,7 @@
         "desc": "Lorsque vous subissez des dégâts physiques, vous pouvez marquer un emplacement d'armure supplémentaire pour réduire la gravité."
       },
       {
-        "name": "Inébranlable",
+        "name": "Implacable",
         "desc": "Gagnez un bonus permanent de +2 à vos seuils de dégâts."
       },
       {
@@ -621,7 +621,7 @@
         "desc": "Lorsque vous infligez des dégâts Grave à une créature, vous pouvez marquer un Stress pour l'obliger à marquer un PV supplémentaire."
       },
       {
-        "name": "Poison du Scorpion",
+        "name": "Maintien du scorpion",
         "desc": "Vous obtenez un bonus de +2 à votre Évasion contre les attaques effectuées par une créature que vous avez « Marqué pour la Mort »."
       },
       {

@@ -323,6 +323,7 @@ const core = await import('../js/core.js');
 const i18n = await import('../js/i18n.js');
 const dice3d = await import('../js/dice3d.js');
 const { openLevelUp } = await import('../js/views/levelup.js');
+const { unlockedSubclassFeatures } = await import('../js/rules.js');
 const views = {
   home: await import('../js/views/home.js'),
   chars: await import('../js/views/chars.js'),
@@ -618,7 +619,7 @@ test('sheet: remplace la Fondation FR par EN sans doublon lors du changement de 
     await views.sheet.render(main, 'lang-pc');
     assert.ok(c.classFeature.includes(subEn.features[0].name), 'Fondation EN attendue');
     assert.ok(!c.classFeature.includes(subFr.features[0].name), 'Fondation FR encore présente');
-    assert.equal((c.classFeature.match(/✦/g) || []).length, 1, 'Une seule carte de Fondation attendue');
+    assert.equal((c.classFeature.match(/✦/g) || []).length, unlockedSubclassFeatures(subEn, 1).length, 'Toutes les aptitudes de Fondation EN sans doublon attendues');
   } finally {
     i18n.setLang('fr');
     main.remove();
@@ -943,7 +944,7 @@ test('regressions: levelup swap cap, mixedAncestry & subcardTaken migration, dic
     for (const btn of swapChoices) {
       assert.ok(btn.textContent.startsWith('Niv. 1'), `Swapping a level 1 card must not offer >1 card: ${btn.textContent}`);
     }
-    modal.querySelector('[data-lu-prev]').click(); /* back/close cleanup */
+    modal.closest('.modal-back').click(); /* close modal & release lvlupOpen lock */
 
     /* 4. GM encounter rolls multi-dice damage formulas (2d8+1d4+2) */
     core.setState(s => {
@@ -992,4 +993,656 @@ test('compliance: sheet omits #btn-export-pdf and settings omits Google Drive Pr
     main.remove();
   }
 });
+
+test('batch 2 regressions: migrate idempotency, attack gearPenalty, goldpip overflow guard, and armor unequip reset', async () => {
+  resetTestState();
+  const classes = await core.data('classes', 'fr');
+  const subclasses = await core.data('subclasses', 'fr');
+  const communities = await core.data('communities', 'fr');
+  const armors = await core.data('armors', 'fr');
+  const cl = classes[0];
+  const sub = subclasses.find(s => s.classId === cl.id);
+  const com = communities[0];
+  const fullPlate = armors.find(a => /Très lourde/i.test(a.desc));
+  assert.ok(cl && sub && com && fullPlate);
+
+  const pc = core.newCharacter({
+    id: 'b2-pc',
+    name: 'Kaelen',
+    classId: cl.id,
+    className: cl.fr,
+    subclassId: sub.id,
+    subclassText: sub.fr,
+    community: { id: com.id, fr: com.fr, ability: JSON.parse(JSON.stringify(com.ability)) },
+    traits: { agility: 2, strength: 1, finesse: 1, instinct: 0, presence: 0, knowledge: 0 },
+    armorId: fullPlate.id,
+    armorCard: {
+      compendiumId: fullPlate.id,
+      name: fullPlate.fr,
+      baseScore: fullPlate.armorScore,
+      baseMajor: fullPlate.major,
+      baseSevere: fullPlate.severe,
+      feature: fullPlate.desc,
+    },
+    weapons: [
+      { uid: 'w-ag', name: 'Arc', trait: 'agility', range: 'Proche', dice: 'd6', dmgBonus: 0, dmgType: 'phy', feature: '', hands: 'two', state: 'active', primary: true, secondary: false },
+      /* Unequipped overflow weapon with Cumbersome must not affect Finesse */
+      { uid: 'w-ovf', name: 'Marteau', trait: 'finesse', range: 'Mêlée', dice: 'd8', dmgBonus: 0, dmgType: 'phy', feature: 'Encombrante : −1 en Finesse.', hands: 'one', state: 'active', primary: false, secondary: false },
+    ],
+    inventory: [{ itemId: fullPlate.id, name: fullPlate.fr, qty: 1, desc: fullPlate.desc }],
+    goldTrack: { handfuls: 9, bags: 10, chests: 1 },
+  });
+  core.saveChar(pc);
+
+  const main = new MockElement('main');
+  globalThis.document.body.appendChild(main);
+  try {
+    /* 1. Initial render normalizes; second render must NOT rewrite localStorage */
+    await views.sheet.render(main, 'b2-pc');
+    const origSetItem = globalThis.localStorage.setItem;
+    let writes = 0;
+    globalThis.localStorage.setItem = (...args) => { writes++; return origSetItem(...args); };
+    try {
+      await views.sheet.render(main, 'b2-pc');
+    } finally {
+      globalThis.localStorage.setItem = origSetItem;
+    }
+    assert.equal(writes, 0, 'Opening an already-migrated character sheet must not rewrite storage');
+
+    /* 2. Equipped Full Plate (-1 Agility) updates [data-dha-atk] and roll mod; unequipped overflow weapon is ignored */
+    const atkBtn = main.querySelector('[data-dha-atk="w-ag"]');
+    assert.ok(atkBtn);
+    assert.equal(atkBtn.textContent.trim(), '+1', 'Button must show effective Agility (+2 - 1 from Very Heavy armor)');
+    const finesseVal = main.querySelector('[data-troll="finesse"] .dh-tr-body');
+    assert.equal(finesseVal?.textContent.trim(), '+1', 'Unequipped overflow Cumbersome weapon must not penalize Finesse');
+    atkBtn.click();
+    await new Promise(r => setTimeout(r, 30));
+    assert.equal(core.getState().rolls[0].mod, 1, 'rollAttack must use effective trait modifier (+1) including armor gearPenalty');
+
+    /* 3. [data-goldpip] overflow protection at max capacity (chests=1, then bags=10) */
+    pc.goldTrack = { handfuls: 9, bags: 9, chests: 1 };
+    core.saveChar(pc);
+    await views.sheet.render(main, 'b2-pc');
+    main.querySelector('[data-goldpip="handfuls:9"]')?.click();
+    await new Promise(r => setTimeout(r, 20));
+    assert.deepEqual(pc.goldTrack, { handfuls: 0, bags: 10, chests: 1 }, '10 handfuls converts to 10th bag without wiping bags into a capped chest');
+
+    main.querySelector('[data-goldpip="handfuls:9"]')?.click();
+    await new Promise(r => setTimeout(r, 20));
+    assert.deepEqual(pc.goldTrack, { handfuls: 10, bags: 10, chests: 1 }, 'Handfuls pip at bag cap must not destroy 10 handfuls');
+
+    pc.goldTrack = { handfuls: 10, bags: 9, chests: 1 };
+    core.saveChar(pc);
+    await views.sheet.render(main, 'b2-pc');
+    main.querySelector('[data-goldpip="bags:9"]')?.click();
+    await new Promise(r => setTimeout(r, 20));
+    assert.deepEqual(pc.goldTrack, { handfuls: 10, bags: 10, chests: 1 }, 'Bags pip at chest cap must not destroy 10 bags');
+
+    /* 4. [data-inv-eq-armor] unequip resets armorId and armorCard stats to unarmored */
+    const unequipBtn = main.querySelector(`[data-inv-eq-armor="${fullPlate.id}"]`);
+    assert.ok(unequipBtn);
+    unequipBtn.click();
+    await new Promise(r => setTimeout(r, 20));
+    assert.equal(pc.armorId, null);
+    assert.deepEqual(pc.armorCard, {
+      compendiumId: null, name: '', baseScore: 0, baseMajor: 0, baseSevere: 0, feature: '',
+    });
+  } finally {
+    main.remove();
+  }
+});
+
+test('batch 3 levelup: Tier 2 restricts proficiency/subclass, multiclassTier allows Tier 4 subclass mastery, and domain caps apply', async () => {
+  resetTestState();
+  const classes = await core.data('classes', 'fr');
+  const subclasses = await core.data('subclasses', 'fr');
+  const cards = await core.data('domainCards', 'fr');
+  const stalwart = subclasses.find(s => s.id === 'rKRxFBlkbh9cDK8K'); // [2, 2, 2]
+  const cl = classes.find(x => x.id === stalwart.classId);
+  const mcClass = classes.find(x => x.id !== cl.id);
+  const mcDomain = mcClass.domains[0];
+  const ownCardLv1 = cards.find(cd => cl.domains.includes(cd.domain) && cd.level === 1);
+  assert.ok(stalwart && cl && mcClass && ownCardLv1);
+
+  /* 1. Tier 2 (level 1 -> 2) must NOT offer proficiency or subclass */
+  const t2Char = core.newCharacter({
+    id: 'b3-t2',
+    name: 'T2',
+    classId: cl.id,
+    className: cl.fr,
+    subclassId: stalwart.id,
+    subclassText: stalwart.fr,
+    level: 1,
+    domainCards: [{ cardId: ownCardLv1.id, inHand: true }],
+  });
+  core.saveChar(t2Char);
+  await openLevelUp(t2Char, { onDone: () => {} });
+  let modal = globalThis.document.body.querySelector('.dh-lvlup');
+  assert.ok(modal);
+  modal.querySelector('[data-lu-main]').click(); /* step 1 -> 2 */
+  assert.equal(modal.querySelector('[data-luopt="proficiency"]'), null, 'Tier 2 must NOT offer +1 Proficiency');
+  assert.equal(modal.querySelector('[data-luopt="subclass"]'), null, 'Tier 2 must NOT offer Upgraded Subclass Card');
+  modal.closest('.modal-back').click();
+
+  /* 2. Legacy multiclassed character at level 6 -> migrate backfills multiclassTier=3; Tier 3 blocks subclass, Step 3/4 enforce caps */
+  const legacyMc = core.newCharacter({
+    id: 'b3-mc',
+    name: 'Varyn',
+    classId: cl.id,
+    className: cl.fr,
+    subclassId: stalwart.id,
+    subclassText: stalwart.fr,
+    level: 5,
+    subcardCount: 1,
+    multiclassed: true,
+    multiclassClassId: mcClass.id,
+    extraDomains: [mcDomain],
+    domainCards: [{ cardId: ownCardLv1.id, inHand: true }],
+  });
+  core.saveChar(legacyMc);
+  const main = new MockElement('main');
+  globalThis.document.body.appendChild(main);
+  try {
+    await views.sheet.render(main, 'b3-mc');
+    assert.equal(legacyMc.multiclassTier, 3, 'migrate should backfill multiclassTier=3 for legacy Tier 3 multiclass');
+
+    /* Level 5 -> 6 (still Tier 3): subclass disabled, Step 3 mcDomain caps filter chips at <= 3, Step 4 swap banner uses cap 1 */
+    await openLevelUp(legacyMc, { onDone: () => {} });
+    modal = globalThis.document.body.querySelector('.dh-lvlup');
+    modal.querySelector('[data-lu-main]').click(); /* step 1 -> 2 */
+    assert.equal(modal.querySelector('[data-luopt="subclass"]'), null, 'subclass must be locked/omitted during same tier as multiclass (Tier 3)');
+    modal.querySelector('[data-luopt="evasion"]').click();
+    modal.querySelector('[data-luopt="hitPointSlots"]').click();
+    modal.querySelector('[data-lu-main]').click(); /* step 2 -> 3 */
+    const mcDomChip = modal.querySelector(`[data-ludom="${mcDomain}"]`);
+    assert.ok(mcDomChip);
+    mcDomChip.click();
+    const lvlChips = [...modal.querySelectorAll('[data-lulvl]')].map(b => b.dataset.lulvl).filter(Boolean);
+    assert.deepEqual(lvlChips, ['1', '2', '3'], 'Multiclass domain at level 6 must cap level chips at 1..3');
+    modal.querySelector('[data-lupick]').click();
+    modal.querySelector('[data-lu-main]').click(); /* step 3 -> 4 */
+    modal.querySelector('[data-luswap="0"]').click();
+    assert.ok(modal.innerHTML.includes('égal ou inférieur à 1'), 'Step 4 banner must reflect selected swap card level cap (1)');
+    modal.closest('.modal-back').click();
+
+    /* 3. Level 7 -> 8 (Tier 4): subclass IS allowed despite Tier 3 multiclass, and unlocks rank group (2 Specialization features) */
+    legacyMc.level = 7;
+    core.saveChar(legacyMc);
+    let doneT4 = false;
+    await openLevelUp(legacyMc, { onDone: () => { doneT4 = true; } });
+    modal = globalThis.document.body.querySelector('.dh-lvlup');
+    const t4Exp = modal.querySelector('#lu-expname');
+    if (t4Exp) {
+      t4Exp.value = 'Maître stratège';
+      t4Exp.dispatchEvent({ type: 'input', target: t4Exp });
+    }
+    modal.querySelector('[data-lu-main]').click(); /* step 1 -> 2 */
+    const subBtnT4 = modal.querySelector('[data-luopt="subclass"]');
+    assert.ok(subBtnT4 && !subBtnT4.disabled, 'Tier 4 must allow subclass upgrade even after Tier 3 multiclass');
+    subBtnT4.click();
+    modal.querySelector('[data-luopt="evasion"]').click();
+    modal.querySelector('[data-lu-main]').click(); /* step 2 -> 3 */
+    modal.querySelector('[data-lupick]').click();
+    modal.querySelector('[data-lu-main]').click(); /* step 3 -> 4 */
+    modal.querySelector('[data-lu-main]').click(); /* step 4 -> 5 */
+    assert.ok(!modal.innerHTML.includes('Mineur ·'), 'Level-up recap must omit Minor/Mineur from threshold gain');
+    modal.querySelector('[data-lu-main]').click(); /* apply */
+    assert.equal(doneT4, true);
+    assert.equal(legacyMc.subcardCount, 2);
+    /* Stalwart has 2 Foundation + 2 Specialization = 4 unlocked features */
+    assert.ok(legacyMc.classFeature.includes(stalwart.features[2].name) && legacyMc.classFeature.includes(stalwart.features[3].name));
+  } finally {
+    main.remove();
+  }
+});
+
+test('batch 3 create & sheet: Clank Purposeful Design, transformationId localization, and rank badges', async () => {
+  resetTestState();
+  const classes = await core.data('classes', 'fr');
+  const subclasses = await core.data('subclasses', 'fr');
+  const ancestries = await core.data('ancestries', 'fr');
+  const communities = await core.data('communities', 'fr');
+  const weapons = await core.data('weapons', 'fr');
+  const armors = await core.data('armors', 'fr');
+  const cards = await core.data('domainCards', 'fr');
+  const transformationsFr = await core.data('transformations', 'fr');
+  const transformationsEn = await core.data('transformations', 'en');
+
+  const stalwart = subclasses.find(s => s.id === 'rKRxFBlkbh9cDK8K'); // [2, 2, 2]
+  const cl = classes.find(x => x.id === stalwart.classId);
+  const clank = ancestries.find(a => a.id === 'ed8BoLR4SHOpeV00');
+  const trVamp = transformationsFr.find(tr => tr.id === 'vampire');
+  const trVampEn = transformationsEn.find(tr => tr.id === 'vampire');
+  const primaryW = weapons.find(w => w.tier === 1 && !w.secondary && !w.campaign && w.dmgType !== 'mag');
+  const armor1 = armors.find(a => a.tier === 1 && !a.campaign);
+  const domCards = cards.filter(cd => cl.domains.includes(cd.domain) && cd.level === 1).slice(0, 2);
+  assert.ok(stalwart && cl && clank && trVamp && trVampEn && primaryW && armor1 && domCards.length === 2);
+
+  const main = new MockElement('main');
+  globalThis.document.body.appendChild(main);
+  try {
+    await views.create.render(main, 'reset');
+    await views.create.render(main, null);
+
+    /* Step 1 Class */
+    main.querySelectorAll('.codex-choice').find(b => b.innerHTML.includes(cl.fr)).click();
+    await new Promise(r => setTimeout(r, 15));
+    main.querySelector('#w-next').click();
+    await new Promise(r => setTimeout(r, 15));
+
+    /* Step 2 Subclass */
+    main.querySelectorAll('.codex-choice').find(b => b.innerHTML.includes(stalwart.fr)).click();
+    await new Promise(r => setTimeout(r, 15));
+    main.querySelector('#w-next').click();
+    await new Promise(r => setTimeout(r, 15));
+
+    /* Step 3 Ancestry (Clank) */
+    main.querySelectorAll('.codex-choice').find(b => b.innerHTML.includes(clank.fr)).click();
+    await new Promise(r => setTimeout(r, 15));
+    main.querySelector('#w-next').click();
+    await new Promise(r => setTimeout(r, 15));
+
+    /* Step 4 Community */
+    main.querySelectorAll('.codex-choice').find(b => b.innerHTML.includes(communities[0].fr)).click();
+    await new Promise(r => setTimeout(r, 15));
+    main.querySelector('#w-next').click();
+    await new Promise(r => setTimeout(r, 15));
+
+    /* Step 5 Traits: assign +2, +1, +1, 0, 0, -1 */
+    const traitKeys = ['agility', 'strength', 'finesse', 'instinct', 'presence', 'knowledge'];
+    const mods = ['2', '1', '1', '0', '0', '-1'];
+    for (let i = 0; i < traitKeys.length; i++) {
+      const sel = main.querySelector(`select[data-trait="${traitKeys[i]}"]`);
+      sel.value = mods[i];
+      sel.dispatchEvent({ type: 'change', target: sel });
+      await new Promise(r => setTimeout(r, 10));
+    }
+    main.querySelector('#w-next').click();
+    await new Promise(r => setTimeout(r, 15));
+
+    /* Step 6 Equipment */
+    main.querySelector(`#wgrid [data-id="${primaryW.id}"]`).click();
+    await new Promise(r => setTimeout(r, 10));
+    main.querySelector(`#agrid [data-id="${armor1.id}"]`).click();
+    await new Promise(r => setTimeout(r, 10));
+    main.querySelector('#w-next').click();
+    await new Promise(r => setTimeout(r, 15));
+
+    /* Step 7 Cards */
+    for (const dc of domCards) {
+      main.querySelector(`#grid [data-id="${dc.id}"]`).click();
+      await new Promise(r => setTimeout(r, 10));
+    }
+    main.querySelector('#w-next').click();
+    await new Promise(r => setTimeout(r, 15));
+
+    /* Step 8 Experiences: select Clank bonus on Experience #2 */
+    const exp0 = main.querySelector('input[data-exp="0"]');
+    const exp1 = main.querySelector('input[data-exp="1"]');
+    exp0.value = 'Horloger';
+    exp0.dispatchEvent({ type: 'input', target: exp0 });
+    exp1.value = 'Garde du château';
+    exp1.dispatchEvent({ type: 'input', target: exp1 });
+    main.querySelector('[data-clank-exp="1"]').click();
+    await new Promise(r => setTimeout(r, 15));
+    main.querySelector('#w-next').click();
+    await new Promise(r => setTimeout(r, 15));
+
+    /* Step 9 Identity: Name + Transformation */
+    const nameIn = main.querySelector('#f-name');
+    nameIn.value = 'Bram';
+    nameIn.dispatchEvent({ type: 'input', target: nameIn });
+    const trSel = main.querySelector('#f-transformation');
+    trSel.value = trVamp.id;
+    trSel.dispatchEvent({ type: 'change', target: trSel });
+    main.querySelector('#w-finish').click();
+    await new Promise(r => setTimeout(r, 30));
+
+    const created = core.getState().characters.find(x => x.name === 'Bram');
+    assert.ok(created, 'Character Bram must be created');
+    assert.equal(created.experiences[0].mod, 2);
+    assert.equal(created.experiences[1].mod, 3, 'Clank Purposeful Design must grant +3 to chosen Experience');
+    assert.equal(created.transformationId, trVamp.id);
+    assert.equal(created.transformation, trVamp.fr);
+    /* Creation grants all 2 Foundation features of Stalwart */
+    assert.ok(created.classFeature.includes(stalwart.features[0].name) && created.classFeature.includes(stalwart.features[1].name));
+
+    /* Render in EN: transformation localizes & tabFeatures shows true rank badges across subcardCount=3 */
+    created.subcardCount = 3;
+    core.saveChar(created);
+    i18n.setLang('en');
+    await views.sheet.render(main, created.id);
+    assert.equal(created.transformation, trVampEn.fr, 'Transformation must localize when switching to EN');
+    main.querySelector('[data-stab="features"]').click();
+    await new Promise(r => setTimeout(r, 20));
+    const rankTexts = [...main.querySelectorAll('.fbadge.rank')].map(el => el.textContent.trim());
+    assert.deepEqual(rankTexts, ['Foundation', 'Foundation', 'Specialization', 'Specialization', 'Mastery', 'Mastery']);
+  } finally {
+    i18n.setLang('fr');
+    main.remove();
+  }
+});
+
+test('batch 3 sheet: rest double-picks, Long Rest PC count Fear gain, and level decrement confirmation', async () => {
+  resetTestState();
+  const c = core.newCharacter({
+    id: 'b3-rest',
+    name: 'Soren',
+    level: 3,
+    hp: { max: 8, current: 2, active: 8, unlocked: 0 },
+    stress: { max: 6, current: 4, active: 6, unlocked: 0 },
+    armorSlots: { max: 4, used: 2 },
+  });
+  core.saveChar(c);
+  core.setState(s => { s.fear = 1; s.encounter.pcCount = 5; });
+
+  const main = new MockElement('main');
+  globalThis.document.body.appendChild(main);
+  try {
+    await views.sheet.render(main, 'b3-rest');
+
+    /* 1. Level -1 confirmation modal: Cancel keeps level 3, Confirm drops to level 2 */
+    main.querySelector('[data-lvl="-1"]').click();
+    await new Promise(r => setTimeout(r, 15));
+    const cancelBtn = globalThis.document.body.querySelector('#cm-cancel');
+    assert.ok(cancelBtn, 'Level decrement must open confirmModal');
+    cancelBtn.click();
+    await new Promise(r => setTimeout(r, 15));
+    assert.equal(c.level, 3, 'Cancelling confirmation must preserve level');
+
+    main.querySelector('[data-lvl="-1"]').click();
+    await new Promise(r => setTimeout(r, 15));
+    globalThis.document.body.querySelector('#cm-ok').click();
+    await new Promise(r => setTimeout(r, 20));
+    assert.equal(c.level, 2, 'Confirming must decrement level');
+
+    /* 2. Short Rest: pick 'heal' twice (2 × (1d4 + tier)) */
+    const origRand = Math.random;
+    Math.random = () => 0; /* 1d4 = 1 -> +1 + tier(2) = +3 HP per pick -> +6 total */
+    try {
+      main.querySelector('#rest-short').click();
+      await new Promise(r => setTimeout(r, 15));
+      const modal = globalThis.document.body.querySelector('.modal-sheet');
+      assert.ok(modal);
+      /* Default short rest has stress=1, armor=1 -> decrement both, then increment heal twice */
+      modal.querySelector('[data-rmove-dec="stress"]').click();
+      modal.querySelector('[data-rmove-dec="armor"]').click();
+      modal.querySelector('[data-rmove-inc="heal"]').click();
+      modal.querySelector('[data-rmove-inc="heal"]').click();
+      assert.equal(modal.querySelector('[data-rmove-val="heal"]').textContent, '2');
+      modal.querySelector('#rest-go').click();
+      await new Promise(r => setTimeout(r, 20));
+      assert.equal(c.hp.current, 8, 'Picking heal twice on Short Rest must heal twice (2 + 3 + 3 = 8)');
+      assert.equal(core.getState().fear, 2, 'Short Rest adds 1d4 (1) Fear');
+
+      /* 3. Long Rest: adjust PC count from 5 -> 6, verify Fear gain = 1d4 (1) + 6 = +7 */
+      main.querySelector('#rest-long').click();
+      await new Promise(r => setTimeout(r, 15));
+      const lrModal = globalThis.document.body.querySelector('.modal-sheet');
+      assert.equal(lrModal.querySelector('#rest-pc-val').textContent, '5');
+      lrModal.querySelector('#rest-pc-inc').click();
+      assert.equal(lrModal.querySelector('#rest-pc-val').textContent, '6');
+      lrModal.querySelector('#rest-go').click();
+      await new Promise(r => setTimeout(r, 20));
+      assert.equal(core.getState().fear, 9, 'Long Rest must add 1d4 + pcCount (1 + 6 = 7) Fear');
+      assert.equal(core.getState().encounter.pcCount, 6);
+    } finally {
+      Math.random = origRand;
+    }
+  } finally {
+    main.remove();
+  }
+});
+
+test('batch 4 create & levelup: class startingItems, multiclass subclass/spellcast flow & magic weapon unlock', async () => {
+  resetTestState();
+  const classes = await core.data('classes', 'fr');
+  const subclasses = await core.data('subclasses', 'fr');
+  const ancestries = await core.data('ancestries', 'fr');
+  const communities = await core.data('communities', 'fr');
+  const weapons = await core.data('weapons', 'fr');
+  const armors = await core.data('armors', 'fr');
+  const cards = await core.data('domainCards', 'fr');
+
+  /* Warrior (no spellcast) -> creates with startingItems, then multiclasses into Wizard subclass in Tier 3 */
+  const warSub = subclasses.find(s => !s.spellcastTrait);
+  const warCl = classes.find(x => x.id === warSub.classId);
+  const wizSub = subclasses.find(s => s.spellcastTrait === 'knowledge');
+  const wizCl = classes.find(x => x.id === wizSub.classId);
+  const primaryW = weapons.find(w => w.tier === 1 && !w.secondary && !w.campaign && w.dmgType !== 'mag');
+  const armor1 = armors.find(a => a.tier === 1 && !a.campaign);
+  const domCards = cards.filter(cd => warCl.domains.includes(cd.domain) && cd.level === 1).slice(0, 2);
+  assert.ok(warSub && warCl && wizSub && wizCl && primaryW && armor1 && domCards.length === 2);
+
+  const main = new MockElement('main');
+  globalThis.document.body.appendChild(main);
+  try {
+    await views.create.render(main, 'reset');
+    await views.create.render(main, null);
+
+    main.querySelectorAll('.codex-choice').find(b => b.innerHTML.includes(warCl.fr)).click();
+    await new Promise(r => setTimeout(r, 10));
+    main.querySelector('#w-next').click();
+    await new Promise(r => setTimeout(r, 10));
+    main.querySelectorAll('.codex-choice').find(b => b.innerHTML.includes(warSub.fr)).click();
+    await new Promise(r => setTimeout(r, 10));
+    main.querySelector('#w-next').click();
+    await new Promise(r => setTimeout(r, 10));
+    main.querySelectorAll('.codex-choice').find(b => b.innerHTML.includes(ancestries[0].fr)).click();
+    await new Promise(r => setTimeout(r, 10));
+    main.querySelector('#w-next').click();
+    await new Promise(r => setTimeout(r, 10));
+    main.querySelectorAll('.codex-choice').find(b => b.innerHTML.includes(communities[0].fr)).click();
+    await new Promise(r => setTimeout(r, 10));
+    main.querySelector('#w-next').click();
+    await new Promise(r => setTimeout(r, 10));
+    const traitKeys = ['agility', 'strength', 'finesse', 'instinct', 'presence', 'knowledge'];
+    const mods = ['2', '1', '1', '0', '0', '-1'];
+    for (let i = 0; i < traitKeys.length; i++) {
+      const sel = main.querySelector(`select[data-trait="${traitKeys[i]}"]`);
+      sel.value = mods[i];
+      sel.dispatchEvent({ type: 'change', target: sel });
+      await new Promise(r => setTimeout(r, 15));
+    }
+    main.querySelector('#w-next').click();
+    await new Promise(r => setTimeout(r, 20));
+    main.querySelector(`#wgrid [data-id="${primaryW.id}"]`).click();
+    await new Promise(r => setTimeout(r, 15));
+    main.querySelector(`#agrid [data-id="${armor1.id}"]`).click();
+    await new Promise(r => setTimeout(r, 15));
+    main.querySelector('#w-next').click();
+    await new Promise(r => setTimeout(r, 20));
+    for (const dc of domCards) {
+      main.querySelector(`#grid [data-id="${dc.id}"]`).click();
+      await new Promise(r => setTimeout(r, 15));
+    }
+    main.querySelector('#w-next').click();
+    await new Promise(r => setTimeout(r, 20));
+    const exp0 = main.querySelector('input[data-exp="0"]');
+    const exp1 = main.querySelector('input[data-exp="1"]');
+    exp0.value = 'Garde'; exp0.dispatchEvent({ type: 'input', target: exp0 });
+    exp1.value = 'Éclaireur'; exp1.dispatchEvent({ type: 'input', target: exp1 });
+    main.querySelector('#w-next').click();
+    await new Promise(r => setTimeout(r, 10));
+    const nameIn = main.querySelector('#f-name');
+    nameIn.value = 'Doran'; nameIn.dispatchEvent({ type: 'input', target: nameIn });
+    main.querySelector('#w-finish').click();
+    await new Promise(r => setTimeout(r, 25));
+
+    const doran = core.getState().characters.find(x => x.name === 'Doran');
+    assert.ok(doran);
+    for (const expectedItem of warCl.startingItems) {
+      assert.ok(doran.inventory.some(it => it.name === expectedItem.name), `Missing starting item ${expectedItem.name}`);
+    }
+
+    /* Before multiclass: martial Warrior cannot see magic weapons in weaponPicker */
+    doran.level = 4;
+    core.saveChar(doran);
+    await views.sheet.render(main, doran.id);
+    main.querySelector('[data-wadd]').click();
+    await new Promise(r => setTimeout(r, 15));
+    const wpModalBefore = globalThis.document.body.querySelector('.dh-picker');
+    assert.ok(wpModalBefore.innerHTML.includes('indisponibles'));
+    wpModalBefore.querySelector('#wp-cancel').click();
+
+    /* Level up 4 -> 5 with multiclass -> Wizard -> wizSub + domain */
+    let doneMc = false;
+    await openLevelUp(doran, { onDone: () => { doneMc = true; } });
+    const luModal = globalThis.document.body.querySelector('.dh-lvlup');
+    const expIn = luModal.querySelector('#lu-expname');
+    expIn.value = 'Arcaniste novice';
+    expIn.dispatchEvent({ type: 'input', target: expIn });
+    luModal.querySelector('[data-lu-main]').click(); // step 1 -> 2
+    luModal.querySelector('[data-luopt="multiclass"]').click();
+    luModal.querySelector(`[data-lumc="${wizCl.id}"]`).click();
+    luModal.querySelector(`[data-lumcs="${wizSub.id}"]`).click();
+    luModal.querySelector(`[data-lumcd="${wizCl.domains[0]}"]`).click();
+    luModal.querySelector('[data-lu-main]').click(); // step 2 -> 3
+    luModal.querySelector('[data-lupick]').click();
+    luModal.querySelector('[data-lu-main]').click(); // step 3 -> 4
+    luModal.querySelector('[data-lu-main]').click(); // step 4 -> 5
+    luModal.querySelector('[data-lu-main]').click(); // apply
+    assert.equal(doneMc, true);
+    assert.equal(doran.multiclassSubclassId, wizSub.id);
+    assert.equal(doran.multiclassSpellcastTrait, wizSub.spellcastTrait);
+    assert.ok(doran.classFeature.includes(wizSub.features[0].name), 'Multiclass Foundation feature must be granted');
+
+    /* Sheet features tab displays multiclass Foundation card & weaponPicker now unlocks magic weapons */
+    await views.sheet.render(main, doran.id);
+    main.querySelector('[data-stab="features"]').click();
+    await new Promise(r => setTimeout(r, 15));
+    assert.ok(main.innerHTML.includes(wizSub.features[0].name));
+    main.querySelector('[data-wadd]').click();
+    await new Promise(r => setTimeout(r, 15));
+    const wpModalAfter = globalThis.document.body.querySelector('.dh-picker');
+    assert.ok(wpModalAfter.innerHTML.includes('autorisées (Incantation)'), 'Multiclassing into Spellcast class must unlock magic weapons');
+    wpModalAfter.querySelector('#wp-cancel').click();
+  } finally {
+    main.remove();
+  }
+});
+
+test('batch 4 sheet: Bare Bones, Vitality, Attuned 4-card cap, Companion 1d6 + upgrades, Weapon modifiers, and Hybrid Beastform', async () => {
+  resetTestState();
+  const classes = await core.data('classes', 'fr');
+  const subclasses = await core.data('subclasses', 'fr');
+  const cards = await core.data('domainCards', 'fr');
+  const beastforms = await core.data('beastforms', 'fr');
+  const druidCl = classes.find(c => c.id === 'ZNwUTCyGCEcidZFv');
+  const beastbound = subclasses.find(s => s.id === 'TIUsIlTS1WkK5vr2');
+  const rangerCl = classes.find(c => c.id === beastbound.classId);
+  const fillerCards = cards.filter(c => !['l5D9kq901JDESaXw', 'sWUlSPOJEaXyQLCj'].includes(c.id)).slice(0, 4);
+  assert.ok(druidCl && beastbound && rangerCl && fillerCards.length === 4);
+
+  const pc = core.newCharacter({
+    id: 'b4-sheet',
+    name: 'Sylva',
+    level: 5,
+    proficiency: 3,
+    classId: druidCl.id,
+    className: druidCl.fr,
+    subclassId: beastbound.id,
+    subclassText: beastbound.fr,
+    traits: { agility: 2, strength: 2, finesse: 0, instinct: 1, presence: 1, knowledge: 0 },
+    armorId: null,
+    armorCard: { compendiumId: null, name: '', baseScore: 0, baseMajor: 0, baseSevere: 0, feature: '' },
+    weapons: [
+      {
+        uid: 'w-rel', name: 'Lame liée', trait: 'agility', range: 'Mêlée', dice: 'd8', dmgBonus: 1, dmgType: 'phy',
+        modifiers: { attackBonus: 1, damageLevelBonus: true },
+        hands: 'one', state: 'active', primary: true, secondary: false,
+      },
+      {
+        uid: 'w-dd', name: 'Écu double usage', trait: 'strength', range: 'Mêlée', dice: 'd4', dmgBonus: 0, dmgType: 'phy',
+        modifiers: { armorScore: 1, primaryMeleeDamage: 1 },
+        hands: 'one', state: 'active', primary: false, secondary: true,
+      },
+      {
+        uid: 'w-pomp', name: 'Rapière pompeuse', trait: 'presence', range: 'Mêlée', dice: 'd8', dmgBonus: 0, dmgType: 'phy',
+        modifiers: { maxPresence: 0 },
+        hands: 'one', state: 'active', primary: false, secondary: false,
+      },
+    ],
+    domainCards: [
+      { cardId: 'l5D9kq901JDESaXw', inHand: true }, // Bare Bones
+      { cardId: 'sWUlSPOJEaXyQLCj', inHand: true }, // Vitality (should migrate to inHand: false)
+      { cardId: fillerCards[0].id, inHand: true },
+      { cardId: fillerCards[1].id, inHand: true },
+      { cardId: fillerCards[2].id, inHand: true },
+    ],
+    companion: {
+      name: 'Ombre', species: 'Loup', evasion: 10, dice: 'd6', range: 'Mêlée', dmgType: 'phy',
+      attackName: 'Morsure', stress: { max: 3, current: 0 },
+      experiences: [{ name: 'Pistage', mod: 2 }, { name: 'Alerte', mod: 2 }],
+      upgrades: [],
+    },
+  });
+  core.saveChar(pc);
+
+  const main = new MockElement('main');
+  globalThis.document.body.appendChild(main);
+  try {
+    await views.sheet.render(main, 'b4-sheet');
+
+    /* 1. Vitality migrated permanently to vault; Bare Bones gives 3 + Str(2) + Shield(1) = 6 armor, Tier 3 thresholds 13/31 + lvl 5 = 18/36 */
+    assert.equal(pc.domainCards.find(d => d.cardId === 'sWUlSPOJEaXyQLCj').inHand, false, 'Vitality must stay vaulted');
+    assert.equal(main.querySelector('[data-f="armorScore"]').value, '6', 'Bare Bones (3+2) + Double Duty (+1) = 6 Armor Score');
+    assert.equal(main.querySelector('[data-thr="1"]').textContent.trim(), '18');
+    assert.equal(main.querySelector('[data-thr="2"]').textContent.trim(), '36');
+
+    /* 2. Companion starts at 1d6 despite proficiency=3 */
+    assert.equal(main.querySelector('[data-comp-dmg]').textContent.trim(), '1d6');
+
+    /* 3. Weapon modifiers: Reliable (+1 atk) + Agility(2) = +3; Bonded (+lvl 5) + Double Duty (+1) + base(1) = +7 */
+    assert.equal(main.querySelector('[data-dha-atk="w-rel"]').textContent.trim(), '+3');
+    assert.equal(main.querySelector('[data-dha-dmg="w-rel"]').textContent.trim(), '3d8+7');
+    /* Pompous weapon warning shown & click blocked */
+    assert.ok(main.innerHTML.includes('Présence ≤ 0'), 'Pompous warning must be shown when Presence > 0');
+    main.querySelector('[data-wroll="2"]').click();
+    await new Promise(r => setTimeout(r, 15));
+    assert.equal(core.getState().rolls.length, 0, 'Pompous weapon with Presence > 0 must block roll');
+
+    /* 4. Cards tab: Vitality has no return button; equipping Attuned armor lowers loadout cap to 4/4 */
+    pc.armorId = 'att-test';
+    pc.armorCard = {
+      compendiumId: 'att-test', name: 'Armure harmonisée', baseScore: 4, baseMajor: 8, baseSevere: 18,
+      feature: 'Harmonisée', modifiers: { maxHandDelta: -1, thresholdTierBonus: true },
+    };
+    core.saveChar(pc);
+    await views.sheet.render(main, 'b4-sheet');
+    main.querySelector('[data-stab="cards"]').click();
+    await new Promise(r => setTimeout(r, 15));
+    assert.equal(main.querySelector('[data-return-card="sWUlSPOJEaXyQLCj"]'), null, 'Vitality cannot have return-to-hand button');
+    assert.ok(main.querySelector('#stab-body .p-head .tag').textContent.includes('4/4 en main'), 'Attuned armor must show 4/4 loadout cap');
+
+    /* 5. Features tab: Companion Training Upgrades + Hybrid Beastform (legendary-hybrid) */
+    main.querySelector('[data-stab="features"]').click();
+    await new Promise(r => setTimeout(r, 15));
+    main.querySelector('[data-comp-up-add="viciousCount"]').click();
+    await new Promise(r => setTimeout(r, 15));
+    assert.equal(main.querySelector('[data-comp-dmg]').textContent.trim(), '2d6', 'viciousCount upgrade must scale companion from 1d6 to 2d6');
+
+    const bfSel = main.querySelector('#bf-pick');
+    bfSel.value = 'legendary-hybrid';
+    bfSel.dispatchEvent({ type: 'change', target: bfSel });
+    await new Promise(r => setTimeout(r, 15));
+    const t12Bases = beastforms.filter(b => b.tier <= 2 && !b.hybrid && !b.evolved && b.trait !== 'variable').slice(0, 2);
+    for (const b of t12Bases) {
+      const cb = main.querySelector(`[data-bf-hbase="${b.id}"]`);
+      cb.checked = true;
+      cb.dispatchEvent({ type: 'change', target: cb });
+    }
+    main.querySelector('#bf-activate').click();
+    await new Promise(r => setTimeout(r, 20));
+    assert.equal(pc.beastform.id, 'legendary-hybrid');
+    assert.deepEqual(pc.beastform.baseIds, t12Bases.map(b => b.id));
+    assert.equal(pc.beastform.advantages.length, 4);
+    assert.equal(pc.beastform.features.length, 2);
+  } finally {
+    main.remove();
+  }
+});
+
+
+
 

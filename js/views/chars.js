@@ -63,7 +63,7 @@ export async function render(main, params) {
     e.target.value = '';
     if (!f) return;
     if (f.size > MAX_CHAR_IMPORT_BYTES) {
-      toast('Fichier trop volumineux (max 2 Mo).');
+      toast(t('fileTooLarge'));
       return;
     }
     const rd = new FileReader();

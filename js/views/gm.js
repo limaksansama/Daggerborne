@@ -594,7 +594,7 @@ async function drawEnvironments(body, main, seq = gmSeq) {
     envList.innerHTML = '';
     for (const e of list) {
       const box = el(`<details class="rules-block adv-block">
-        <summary><b>${esc(e.fr || e.en)}</b>${e.fr ? ` <span class="ms-meta" style="display:inline">(${esc(e.en)})</span>` : ''} <span class="tag">${esc(e.category)}</span> <span class="ms-meta" style="display:inline">${T.tiers[e.tier]}${e.difficulty ? ' · ' + t('gmDifficulty') + ' ' + e.difficulty : ''}</span></summary>
+        <summary><b>${esc(e.fr || e.en)}</b>${e.fr && getLang() !== 'en' ? ` <span class="ms-meta" style="display:inline">(${esc(e.en)})</span>` : ''} <span class="tag">${esc(e.category)}</span> <span class="ms-meta" style="display:inline">${T.tiers[e.tier]}${e.difficulty ? ' · ' + t('gmDifficulty') + ' ' + e.difficulty : ''}</span></summary>
         <div style="margin-bottom:.55rem">
           <button class="btn small" data-set-env="${e.id}">${t('gmActivateEnv')}</button>
         </div>

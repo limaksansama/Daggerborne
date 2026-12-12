@@ -9,6 +9,7 @@
 import { $, $$, el, esc, data, toast, saveChar, T, addToHand } from '../core.js';
 
 import { t, getLang } from '../i18n.js';
+import { unlockedSubclassFeatures, calcMaxLoadout, isPermanentVaultCard, COMPANION_UPGRADES, BEASTBOUND_SUBCLASS_ID } from '../rules.js';
 /* Descriptions bilingues : le contenu était figé en français même en mode EN. */
 export const LEVELUP_OPTIONS = {
   attributes: ['Gagnez un bonus de +1 à deux traits non cochés, puis cochez-les.',
@@ -85,10 +86,9 @@ export async function openLevelUp(c, ctx) {
 }
 
 async function runLevelUpWizard(c, ctx) {
-  const classes = await data('classes');
-  const subclasses = await data('subclasses');
-  const cards = await data('domainCards');
-  const domains = await data('domains');
+  const [classes, subclasses, cards, domains, armors, weapons] = await Promise.all([
+    data('classes'), data('subclasses'), data('domainCards'), data('domains'), data('armors'), data('weapons'),
+  ]);
   const cl = classes.find(x => x.id === c.classId);
   const newLevel = c.level + 1;
   const newTier = TIER_OF(newLevel);
@@ -102,7 +102,10 @@ async function runLevelUpWizard(c, ctx) {
     expPicks: [],                  /* ét.2 : 2 indices d'Expériences */
     profChecks: 0,                 /* ét.2 : cases Maîtrise cochées (0..2) */
     multiclassId: null,
+    mcSubId: null,                 /* sous-classe choisie pour le multiclassage */
+    mcSpellcastTrait: null,        /* trait d'Incantation choisi si différent */
     mcDomain: null,                /* domaine choisi pour la classe secondaire */
+    compUpgrade: null,             /* entraînement compagnon optionnel (Beastbound) */
     cardPicks: [],                 /* ét.3 : ids de cartes sélectionnées */
     swapIndex: null,               /* ét.4 : index de carte à échanger */
     swapPick: null,                /* ét.4 : id de la carte de remplacement */
@@ -110,6 +113,23 @@ async function runLevelUpWizard(c, ctx) {
     openCard: null,                /* accordéon : id de carte dépliée */
     openSwapList: null,            /* ét.4 : index de carte dont la liste est dépliée */
   };
+  const mcSubObj = () => (wiz.mcSubId ? subclasses.find(s => s.id === wiz.mcSubId) : null);
+  const primarySubObj = () => (c.subclassId ? subclasses.find(s => s.id === c.subclassId) : null);
+  const mcSpellcastChoices = () => {
+    const pTrait = primarySubObj()?.spellcastTrait || null;
+    const mTrait = mcSubObj()?.spellcastTrait || null;
+    if (!pTrait && !mTrait) return [];
+    if (pTrait && mTrait && pTrait !== mTrait) return [pTrait, mTrait];
+    return [pTrait || mTrait];
+  };
+  const needsMcSpellcastPick = () => mcSpellcastChoices().length > 1;
+  const isBeastboundActive = () => (
+    c.subclassId === BEASTBOUND_SUBCLASS_ID
+    || c.multiclassSubclassId === BEASTBOUND_SUBCLASS_ID
+    || c.multiclassSubId === BEASTBOUND_SUBCLASS_ID
+    || wiz.mcSubId === BEASTBOUND_SUBCLASS_ID
+    || !!c.companion
+  );
   /* quota de cartes pour l'étape 3 : 1 par défaut, 2 si l'option domainCard est prise */
   const cardQuota = () => (wiz.choices.filter(x => x === 'domainCard').length ? 2 : 1);
   /* points d'amélioration consommés : 1 par option, Maîtrise = 2 (via ses deux cases),
@@ -122,7 +142,7 @@ async function runLevelUpWizard(c, ctx) {
     && (!wiz.choices.includes('proficiency') || wiz.profChecks === 2)
     && (!wiz.choices.includes('attributes') || wiz.traitPicks.length === 2)
     && (!wiz.choices.includes('experiences') || wiz.expPicks.length === 2)
-    && (!wiz.choices.includes('multiclass') || (!!wiz.multiclassId && !!wiz.mcDomain))
+    && (!wiz.choices.includes('multiclass') || (!!wiz.multiclassId && !!wiz.mcSubId && !!wiz.mcDomain && (!needsMcSpellcastPick() || !!wiz.mcSpellcastTrait)))
     && !(wiz.choices.includes('multiclass') && wiz.choices.includes('subclass'));
   /* liste d'Expériences incluant celle créée à l'étape 1 */
   const expList = () => {
@@ -146,6 +166,28 @@ async function runLevelUpWizard(c, ctx) {
     if (cl?.domains?.includes(dom)) return newLevel;
     if (c.extraDomains?.includes(dom) || dom === wiz.mcDomain) return Math.ceil(newLevel / 2);
     return newLevel;
+  };
+  const effectiveMcTier = c.multiclassTier ?? (
+    c.multiclassed
+      ? (() => {
+          const found = Object.entries(c.tierUses || {}).find(([, u]) => (u?.multiclass || 0) > 0);
+          return found ? Number(found[0]) : 3;
+        })()
+      : null
+  );
+  const swapCapFor = (swapIdx, pickedId = null) => {
+    const old = swapIdx !== null ? cards.find(x => x.id === c.domainCards[swapIdx]?.cardId) : null;
+    const picked = pickedId ? cards.find(x => x.id === pickedId) : null;
+    if (old) {
+      const domCap = picked ? domainLevelCap(picked.domain) : domainLevelCap(old.domain);
+      return Math.min(old.level, domCap);
+    }
+    const maxOwned = (c.domainCards || []).reduce((m, dc) => {
+      const cd = cards.find(x => x.id === dc.cardId);
+      return Math.max(m, cd?.level || 0);
+    }, 0);
+    const maxDomCap = Math.max(1, ...myDomains().map(domainLevelCap));
+    return Math.min(maxOwned || newLevel, maxDomCap);
   };
 
   const back = el(`<div class="modal-back" role="dialog" aria-modal="true"></div>`);
@@ -249,7 +291,8 @@ async function runLevelUpWizard(c, ctx) {
       <div class="lu-count">${t('lvlPointsLabel')} <b>${pts()} / 2</b></div>
       <div class="lu-opts">
         ${Object.entries(LEVELUP_OPTIONS).filter(([id]) => {
-          if (id === 'subclass' && (c.multiclassed || c.subcardTaken?.[newTier] || wiz.choices.includes('multiclass'))) return false;
+          if (id === 'proficiency' && newTier < 3) return false;
+          if (id === 'subclass' && (newTier < 3 || (c.multiclassed && effectiveMcTier === newTier) || c.subcardTaken?.[newTier] || wiz.choices.includes('multiclass') || (c.subcardCount || 1) >= 3)) return false;
           if (id === 'multiclass' && (c.multiclassed || newTier < 3 || c.subcardTaken?.[newTier] || wiz.choices.includes('subclass'))) return false;
           return true;
         }).map(([id]) => {
@@ -293,7 +336,7 @@ async function runLevelUpWizard(c, ctx) {
       <div class="lu-sub">
         <div class="lu-sub-lbl">${t('lvlMasteryDouble')}</div>
         <div class="lu-traitpick">
-          ${[1, 2].map(n => `<button class="lu-tp ${wiz.profChecks >= n ? 'sel' : ''}" data-luprof="${n}">Case ${n} · +1 Maîtrise</button>`).join('')}
+          ${[1, 2].map(n => `<button class="lu-tp ${wiz.profChecks >= n ? 'sel' : ''}" data-luprof="${n}">${esc(t('lvlProfBox', { n }))}</button>`).join('')}
         </div>
       </div>` : ''}
       ${wiz.choices.includes('multiclass') ? `
@@ -304,17 +347,39 @@ async function runLevelUpWizard(c, ctx) {
             <button class="lu-tp ${wiz.multiclassId === x.id ? 'sel' : ''}" data-lumc="${x.id}">${esc(x.fr)}</button>`).join('')}
         </div>
         ${wiz.multiclassId ? `
+        <div class="lu-sub-lbl" style="margin-top:.7rem">${t('lvlMcSubclassLbl')}</div>
+        <div class="lu-traitpick">
+          ${subclasses.filter(s => s.classId === wiz.multiclassId).map(s => `
+            <button class="lu-tp ${wiz.mcSubId === s.id ? 'sel' : ''}" data-lumcs="${s.id}">${esc(s.fr)}${s.spellcastTrait ? ` (${esc(T.traits[s.spellcastTrait] || s.spellcastTrait)})` : ''}</button>`).join('')}
+        </div>
+        ${wiz.mcSubId && needsMcSpellcastPick() ? `
+        <div class="lu-sub-lbl" style="margin-top:.7rem">${t('lvlMcSpellcastLbl')}</div>
+        <div class="lu-traitpick">
+          ${mcSpellcastChoices().map(tr => `
+            <button class="lu-tp ${wiz.mcSpellcastTrait === tr ? 'sel' : ''}" data-lumcsc="${tr}">${esc(T.traits[tr] || tr)} (${c.traits[tr] >= 0 ? '+' : ''}${c.traits[tr]})</button>`).join('')}
+        </div>` : ''}
         <div class="lu-sub-lbl" style="margin-top:.7rem">Domaine de la classe secondaire (cartes accessibles jusqu'au niveau ${Math.ceil(newLevel / 2)})</div>
         <div class="lu-traitpick">
           ${(classes.find(x => x.id === wiz.multiclassId)?.domains || []).map(d => `
             <button class="lu-tp ${wiz.mcDomain === d ? 'sel' : ''}" data-lumcd="${d}">${esc(domains[d]?.fr || d)}</button>`).join('')}
         </div>
-        <div class="lu-hint">Vous gagnez la capacité de classe de la classe secondaire et l'accès aux cartes de ce domaine.</div>` : ''}
+        <div class="lu-hint">${t('lvlMcHintFull')}</div>` : ''}
+      </div>` : ''}
+      ${isBeastboundActive() ? `
+      <div class="lu-sub">
+        <div class="lu-sub-lbl">${t('lvlCompanionTrainLbl')}</div>
+        <div class="lu-traitpick">
+          ${COMPANION_UPGRADES.map(u => `
+            <button class="lu-tp ${wiz.compUpgrade === u.id ? 'sel' : ''}" data-lucomp="${u.id}" title="${esc(getLang() === 'en' ? u.descEn : u.descFr)}">${esc(getLang() === 'en' ? u.en : u.fr)}</button>`).join('')}
+        </div>
       </div>` : ''}`;
     }
     /* ---------------- ÉTAPE 3 : cartes de domaine ---------------- */
     else if (wiz.step === 3) {
-      const dNames = myDomains().map(d => domains[d]?.fr || d).join(' · ');
+      const filterCap = wiz.domFilter
+        ? domainLevelCap(wiz.domFilter)
+        : Math.max(1, ...myDomains().map(domainLevelCap));
+      if (wiz.lvlFilter && +wiz.lvlFilter > filterCap) wiz.lvlFilter = '';
       body = `
       <div class="lu-count">Cartes sélectionnées : <b>${wiz.cardPicks.length} / ${cardQuota()}</b></div>
       ${wiz.choices.includes('domainCard') ? '<div class="lu-hint">' + t('lvlTwoCardsOpt') + '</div>' : ''}
@@ -323,16 +388,20 @@ async function runLevelUpWizard(c, ctx) {
         <input type="text" id="lu-q" placeholder="${t('lvlSearchDomains')}" value="${esc(wiz.q)}" autocomplete="off">
       </div>
       <div class="lu-filters">
-        ${myDomains().map(d => `<button class="lu-chip ${wiz.domFilter === d ? 'on' : ''}" data-ludom="${d}">${esc(domains[d]?.fr || d)}</button>`).join('')}
+        ${myDomains().map(d => {
+          const dc = domainLevelCap(d);
+          return `<button class="lu-chip ${wiz.domFilter === d ? 'on' : ''}" data-ludom="${d}">${esc(domains[d]?.fr || d)}${dc < newLevel ? ` (≤ ${dc})` : ''}</button>`;
+        }).join('')}
         <span class="lu-fsep"></span>
-        ${['', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10'].filter(l => !l || +l <= newLevel).map(l => `<button class="lu-chip ${wiz.lvlFilter === l ? 'on' : ''}" data-lulvl="${l}">${l === '' ? 'Tous niveaux' : 'Niv. ' + l}</button>`).join('')}
+        ${['', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10'].filter(l => !l || +l <= filterCap).map(l => `<button class="lu-chip ${wiz.lvlFilter === l ? 'on' : ''}" data-lulvl="${l}">${l === '' ? 'Tous niveaux' : 'Niv. ' + l}</button>`).join('')}
       </div>
       <div class="lu-cards" id="lu-cards">${renderCards()}</div>`;
     }
     /* ---------------- ÉTAPE 4 : échange ---------------- */
     else if (wiz.step === 4) {
+      const step4Cap = swapCapFor(wiz.swapIndex, wiz.swapPick);
       body = `
-      <div class="lu-hint">Échange facultatif : remplacez une carte possédée par une autre de niveau égal ou inférieur à ${newLevel}. Un seul échange par montée de niveau.</div>
+      <div class="lu-hint">Échange facultatif : remplacez une carte possédée par une autre de niveau égal ou inférieur à ${step4Cap}. Un seul échange par montée de niveau.</div>
       <div class="lu-cards lu-flat">
         ${(c.domainCards || []).map((dc, i) => {
           const cd = cards.find(x => x.id === dc.cardId);
@@ -391,7 +460,7 @@ async function runLevelUpWizard(c, ctx) {
     const oldLvl = old?.level ?? newLevel;
     const list = cards.filter(cd => myDomains().includes(cd.domain) && cd.level <= Math.min(oldLvl, domainLevelCap(cd.domain)) && !exclude.has(cd.id))
       .sort((a, b) => a.level - b.level || a.fr.localeCompare(b.fr, 'fr'));
-    const cap = old ? Math.min(old.level, domainLevelCap(old.domain)) : newLevel;
+    const cap = swapCapFor(swapIdx, wiz.swapPick);
     return `<div class="lu-sub lu-swapbox">
       <div class="lu-sub-lbl">Remplacer « ${esc(old?.fr || '')} » par (niveau ≤ ${cap})</div>
       <div class="lu-swaplist">
@@ -406,7 +475,7 @@ async function runLevelUpWizard(c, ctx) {
     const th = (s) => `<div class="lu-r-head">${s}</div>`;
     /* niveaux & seuils */
     lines.push(th('Niveau et défenses'));
-    lines.push(`<div class="lu-rec-line">Niveau : <b>${c.level} → ${newLevel}</b> · Seuils de dégâts : <b>+1</b> (Mineur · Majeur · Sévère)</div>`);
+    lines.push(`<div class="lu-rec-line">Niveau : <b>${c.level} → ${newLevel}</b> · Seuils de dégâts : <b>+1</b> (Majeur · Sévère)</div>`);
     /* stats */
     const stats = [];
     if (reward) stats.push(`Maîtrise : <b>${c.proficiency} → ${Math.min(6, c.proficiency + 1)}</b> (récompense)`);
@@ -417,8 +486,13 @@ async function runLevelUpWizard(c, ctx) {
       if (id === 'proficiency') stats.push(`Maîtrise : <b>${c.proficiency} → ${Math.min(6, c.proficiency + 1)}</b> (double coût)`);
       if (id === 'multiclass') {
         const mc = classes.find(x => x.id === wiz.multiclassId);
-        stats.push(`Multiclassage : <b>${esc(mc?.fr || '—')}</b> · domaine ${esc(domains[wiz.mcDomain]?.fr || wiz.mcDomain || '—')} (cartes jusqu'au niv. ${Math.ceil(newLevel / 2)})`);
+        const mcs = mcSubObj();
+        stats.push(`Multiclassage : <b>${esc(mc?.fr || '—')}</b>${mcs ? ` · ${esc(mcs.fr)}` : ''} · domaine ${esc(domains[wiz.mcDomain]?.fr || wiz.mcDomain || '—')} (cartes jusqu'au niv. ${Math.ceil(newLevel / 2)})${wiz.mcSpellcastTrait ? ` · Incantation : ${esc(T.traits[wiz.mcSpellcastTrait] || wiz.mcSpellcastTrait)}` : ''}`);
       }
+    }
+    if (wiz.compUpgrade) {
+      const cu = COMPANION_UPGRADES.find(u => u.id === wiz.compUpgrade);
+      if (cu) stats.push(`${t('sheetCompanion')} : <b>${esc(getLang() === 'en' ? cu.en : cu.fr)}</b>`);
     }
     if (stats.length) { lines.push(th('Statistiques')); lines.push(...stats.map(s => `<div class="lu-rec-line">${s}</div>`)); }
     /* traits */
@@ -469,7 +543,7 @@ async function runLevelUpWizard(c, ctx) {
         if (id === 'proficiency') wiz.profChecks = 0;
         if (id === 'attributes') wiz.traitPicks = [];
         if (id === 'experiences') wiz.expPicks = [];
-        if (id === 'multiclass') { wiz.multiclassId = null; wiz.mcDomain = null; }
+        if (id === 'multiclass') { wiz.multiclassId = null; wiz.mcSubId = null; wiz.mcSpellcastTrait = null; wiz.mcDomain = null; }
       } else {
         /* exclusion mutuelle Multiclassage ↔ Carte de sous-classe pour ce palier */
         if (id === 'multiclass' && wiz.choices.includes('subclass')) {
@@ -524,14 +598,33 @@ async function runLevelUpWizard(c, ctx) {
       updateMain();
     }));
     $$('[data-lumc]', sheet).forEach(b => b.addEventListener('click', () => {
-      if (wiz.multiclassId !== b.dataset.lumc) wiz.mcDomain = null; /* changement de classe → domaine à rechoisir */
+      if (wiz.multiclassId !== b.dataset.lumc) {
+        wiz.mcDomain = null;
+        wiz.mcSubId = null;
+        wiz.mcSpellcastTrait = null;
+      }
       wiz.multiclassId = b.dataset.lumc;
       render();
+    }));
+    $$('[data-lumcs]', sheet).forEach(b => b.addEventListener('click', () => {
+      wiz.mcSubId = b.dataset.lumcs;
+      const scChoices = mcSpellcastChoices();
+      wiz.mcSpellcastTrait = scChoices.length === 1 ? scChoices[0] : (scChoices.includes(wiz.mcSpellcastTrait) ? wiz.mcSpellcastTrait : null);
+      render();
+    }));
+    $$('[data-lumcsc]', sheet).forEach(b => b.addEventListener('click', () => {
+      wiz.mcSpellcastTrait = b.dataset.lumcsc;
+      $$('[data-lumcsc]', sheet).forEach(x => x.classList.toggle('sel', x.dataset.lumcsc === wiz.mcSpellcastTrait));
+      updateMain();
     }));
     $$('[data-lumcd]', sheet).forEach(b => b.addEventListener('click', () => {
       wiz.mcDomain = b.dataset.lumcd;
       updateMain();
       $$('[data-lumcd]', sheet).forEach(x => x.classList.toggle('sel', x.dataset.lumcd === wiz.mcDomain));
+    }));
+    $$('[data-lucomp]', sheet).forEach(b => b.addEventListener('click', () => {
+      wiz.compUpgrade = wiz.compUpgrade === b.dataset.lucomp ? null : b.dataset.lucomp;
+      $$('[data-lucomp]', sheet).forEach(x => x.classList.toggle('sel', x.dataset.lucomp === wiz.compUpgrade));
     }));
     /* recherche + filtres (étape 3) */
     const q = $('#lu-q', sheet);
@@ -594,6 +687,8 @@ async function runLevelUpWizard(c, ctx) {
         if (wiz.choices.includes('attributes') && wiz.traitPicks.length !== 2) { toast('Choisissez deux traits non cochés.'); return; }
         if (wiz.choices.includes('experiences') && wiz.expPicks.length !== 2) { toast('Choisissez deux Expériences.'); return; }
         if (wiz.choices.includes('multiclass') && !wiz.multiclassId) { toast('Choisissez une classe de multiclassage.'); return; }
+        if (wiz.choices.includes('multiclass') && !wiz.mcSubId) { toast(t('lvlPickMcSubclass')); return; }
+        if (wiz.choices.includes('multiclass') && needsMcSpellcastPick() && !wiz.mcSpellcastTrait) { toast(t('lvlPickMcSpellcast')); return; }
         if (wiz.choices.includes('multiclass') && !wiz.mcDomain) { toast('Choisissez un domaine de la classe secondaire.'); return; }
       }
       goto(wiz.step + 1);
@@ -667,28 +762,51 @@ async function runLevelUpWizard(c, ctx) {
       else if (id === 'subclass') {
         c.subcardTaken = { ...c.subcardTaken, [newTier]: true };
         const sub = subclasses.find(s => s.id === c.subclassId);
-        const nextIdx = Math.max(1, c.subcardCount || 0);
-        if (sub?.features?.[nextIdx]) {
-          c.classFeature = (c.classFeature ? c.classFeature + '\n\n' : '') + `✦ ${sub.features[nextIdx].name} — ${sub.features[nextIdx].desc}`;
-          c.subcardCount = nextIdx + 1;
+        const nextCardCount = Math.min(3, Math.max(1, c.subcardCount || 1) + 1);
+        const added = unlockedSubclassFeatures(sub, nextCardCount).filter(f => f.rankIndex === nextCardCount - 1);
+        if (added.length) {
+          const block = added.map(f => `✦ ${f.name} — ${f.desc}`).join('\n\n');
+          c.classFeature = (c.classFeature ? c.classFeature + '\n\n' : '') + block;
+          c.subcardCount = nextCardCount;
         }
       }
       else if (id === 'proficiency') { /* incrémenté ci-dessous via wiz.profChecks — tu.proficiency déjà compté ci-dessus */ }
       else if (id === 'multiclass') {
         c.multiclassed = true;
+        c.multiclassTier = newTier;
         c.multiclassClassId = wiz.multiclassId;
+        c.multiclassSubclassId = wiz.mcSubId;
+        c.multiclassSubId = wiz.mcSubId;
+        const scChoices = mcSpellcastChoices();
+        c.multiclassSpellcastTrait = wiz.mcSpellcastTrait || scChoices[0] || null;
         const mcClass = classes.find(x => x.id === wiz.multiclassId);
+        const mcSub = mcSubObj();
         if (mcClass) {
-          /* SRD 2.0 : le multiclassage accorde la capacité de classe de la classe secondaire,
-             pas son aptitude d'Espoir. */
-          const mcFeats = (mcClass.features || []).map(f => `✦ ${f.name} — ${f.desc}`).join('\n');
-          c.classFeature = (c.classFeature ? c.classFeature + '\n\n' : '') + `〔Multiclassage〕 ${mcClass.fr}${mcFeats ? '\n' + mcFeats : ''}`;
+          /* SRD 2.0 : le multiclassage accorde la capacité de classe de la classe secondaire
+             ainsi que la carte de Fondation de la sous-classe choisie (pas l'aptitude d'Espoir). */
+          const mcFeats = (mcClass.features || []).map(f => `✦ ${f.name} — ${f.desc}`);
+          const mcSubFeats = mcSub ? unlockedSubclassFeatures(mcSub, 1).map(f => `✦ ${f.name} — ${f.desc}`) : [];
+          const allMcLines = [...mcFeats, ...mcSubFeats].join('\n');
+          c.classFeature = (c.classFeature ? c.classFeature + '\n\n' : '') + `〔Multiclassage〕 ${mcClass.fr}${allMcLines ? '\n' + allMcLines : ''}`;
           if (wiz.mcDomain) {
             c.extraDomains = c.extraDomains || [];
             if (!c.extraDomains.includes(wiz.mcDomain)) c.extraDomains.push(wiz.mcDomain);
           }
+          if ((wiz.mcSubId === BEASTBOUND_SUBCLASS_ID || mcSub?.en === 'Beastbound') && !c.companion) {
+            c.companion = {
+              name: t('sheetCompanion'), species: 'Louveteau / Faucon / Lynx…', evasion: 10,
+              dice: 'd6', range: 'Mêlée', dmgType: 'phy', attackName: 'Attaque coordonnée',
+              stress: { max: 3, current: 0 },
+              experiences: [{ name: 'Pistage', mod: 2 }, { name: 'Protection', mod: 2 }],
+              upgrades: [],
+            };
+          }
         }
       }
+    }
+    if (wiz.compUpgrade && c.companion) {
+      c.companion.upgrades = Array.isArray(c.companion.upgrades) ? c.companion.upgrades : [];
+      c.companion.upgrades.push(wiz.compUpgrade);
     }
     /* Maîtrise : +1 unique si l'option à double coût est prise (les 2 cases valident les 2 points) */
     if (wiz.choices.includes('proficiency') && wiz.profChecks === 2) {
@@ -696,13 +814,21 @@ async function runLevelUpWizard(c, ctx) {
     }
     /* 3. niveau (les seuils s'ajustent automatiquement avec le niveau) */
     c.level = newLevel;
-    /* 4. cartes de domaine (1 ou 2 selon l'option) — max 5 en main, l'excédent part au caveau */
+    /* 4. cartes de domaine (1 ou 2 selon l'option) — limite dynamique (5 ou 4 avec Harmonisée), Vitalité permanente au caveau */
+    const maxHand = calcMaxLoadout(c, { armors, weapons });
     let overflow = 0;
-    for (const id of wiz.cardPicks) { if (!addToHand(c, id)) overflow++; }
-    if (overflow) toast(`${overflow} carte(s) placée(s) au caveau — 5 cartes en main maximum.`);
+    let permVault = 0;
+    for (const id of wiz.cardPicks) {
+      if (!addToHand(c, id, maxHand)) {
+        if (isPermanentVaultCard(id)) permVault++;
+        else overflow++;
+      }
+    }
+    if (overflow) toast(`${overflow} carte(s) placée(s) au caveau — ${maxHand} cartes en main maximum.`);
+    if (permVault) toast(getLang() === 'en' ? 'Vitality placed permanently in your vault.' : 'Vitalité placée de façon permanente au caveau.');
     /* 5. échange éventuel */
     if (wiz.swapIndex !== null && wiz.swapPick) {
-      c.domainCards[wiz.swapIndex] = { cardId: wiz.swapPick, inHand: c.domainCards[wiz.swapIndex].inHand };
+      c.domainCards[wiz.swapIndex] = { cardId: wiz.swapPick, inHand: isPermanentVaultCard(wiz.swapPick) ? false : c.domainCards[wiz.swapIndex].inHand };
     }
     saveChar(c);
     close();

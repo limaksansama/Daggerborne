@@ -23,7 +23,10 @@
     "severe": 27,
     "heavy": false,
     "desc": "Magnifique : Bonus à votre Valeur d'armure égal à votre Présence.",
-    "img": "icons/equipment/chest/coat-collared-studded-red.webp"
+    "img": "icons/equipment/chest/coat-collared-studded-red.webp",
+    "modifiers": {
+      "armorScorePresence": true
+    }
   },
   {
     "id": "tHlBUDQC24YMZqd6",
@@ -49,7 +52,12 @@
     "severe": 39,
     "heavy": false,
     "desc": "Encombrante : −1 en Finesse.",
-    "img": "icons/equipment/chest/breastplate-layered-leather-green.webp"
+    "img": "icons/equipment/chest/breastplate-layered-leather-green.webp",
+    "modifiers": {
+      "traits": {
+        "finesse": -1
+      }
+    }
   },
   {
     "id": "HXqjJxHUqWCv1N3W",
@@ -140,7 +148,18 @@
     "severe": 48,
     "heavy": true,
     "desc": "Contraignante : −1 à tous les traits du personnage et à l'Évasion.",
-    "img": "icons/equipment/chest/breastplate-layered-leather-green.webp"
+    "img": "icons/equipment/chest/breastplate-layered-leather-green.webp",
+    "modifiers": {
+      "evasion": -1,
+      "traits": {
+        "agility": -1,
+        "strength": -1,
+        "finesse": -1,
+        "instinct": -1,
+        "presence": -1,
+        "knowledge": -1
+      }
+    }
   },
   {
     "id": "WuoVwZA53XRAIt6d",
@@ -153,7 +172,12 @@
     "severe": 27,
     "heavy": false,
     "desc": "Dorée : +1 en Présence.",
-    "img": "icons/equipment/chest/breastplate-layered-gold.webp"
+    "img": "icons/equipment/chest/breastplate-layered-gold.webp",
+    "modifiers": {
+      "traits": {
+        "presence": 1
+      }
+    }
   },
   {
     "id": "rWDk8ovwnBrBwWRR",
@@ -166,7 +190,10 @@
     "severe": 10,
     "heavy": false,
     "desc": "Enchantée : Bonus aux seuils de dégâts égal à votre trait d'Incantation.",
-    "img": "icons/equipment/chest/robe-layered-white.webp"
+    "img": "icons/equipment/chest/robe-layered-white.webp",
+    "modifiers": {
+      "thresholdSpellcastBonus": true
+    }
   },
   {
     "id": "1e5cQdnJL5HlxtKK",
@@ -192,7 +219,10 @@
     "severe": 40,
     "heavy": true,
     "desc": "Lourde : −1 en Évasion.",
-    "img": "icons/equipment/chest/breastplate-banded-blue.webp"
+    "img": "icons/equipment/chest/breastplate-banded-blue.webp",
+    "modifiers": {
+      "evasion": -1
+    }
   },
   {
     "id": "9wOawkTonaRY4Sw2",
@@ -218,7 +248,13 @@
     "severe": 35,
     "heavy": true,
     "desc": "Très lourde : −2 en Évasion ; −1 en Agilité.",
-    "img": "icons/equipment/chest/breastplate-layered-steel-grey.webp"
+    "img": "icons/equipment/chest/breastplate-layered-steel-grey.webp",
+    "modifiers": {
+      "evasion": -2,
+      "traits": {
+        "agility": -1
+      }
+    }
   },
   {
     "id": "z6C6ll1T4G476zKv",
@@ -231,7 +267,12 @@
     "severe": 30,
     "heavy": false,
     "desc": "Encombrante : −1 en Finesse.",
-    "img": "icons/equipment/chest/breastplate-rivited-red.webp"
+    "img": "icons/equipment/chest/breastplate-rivited-red.webp",
+    "modifiers": {
+      "traits": {
+        "finesse": -1
+      }
+    }
   },
   {
     "id": "QjwsIhXKqnlvRBMv",
@@ -257,7 +298,10 @@
     "severe": 16,
     "heavy": false,
     "desc": "Souple : +1 en Évasion.",
-    "img": "icons/equipment/chest/breastplate-quilted-brown.webp"
+    "img": "icons/equipment/chest/breastplate-quilted-brown.webp",
+    "modifiers": {
+      "evasion": 1
+    }
   },
   {
     "id": "vMJxEWz1srfwMsoj",
@@ -270,7 +314,10 @@
     "severe": 36,
     "heavy": false,
     "desc": "Canalisatrice : +1 aux jets d'Incantation.",
-    "img": "icons/equipment/chest/robe-collared-blue.webp"
+    "img": "icons/equipment/chest/robe-collared-blue.webp",
+    "modifiers": {
+      "spellcastRoll": 1
+    }
   },
   {
     "id": "7emTSt6nhZuTlvt5",
@@ -296,7 +343,10 @@
     "severe": 34,
     "heavy": true,
     "desc": "Massive : −1 en Évasion ; lorsque vous subissez des dégâts Graves, marquez 1 Stress.",
-    "img": "icons/equipment/chest/breastplate-banded-steel-studded.webp"
+    "img": "icons/equipment/chest/breastplate-banded-steel-studded.webp",
+    "modifiers": {
+      "evasion": -1
+    }
   },
   {
     "id": "z4K0YjsgwkkAruTr",
@@ -322,7 +372,10 @@
     "severe": 15,
     "heavy": false,
     "desc": "Enchantée : Bonus aux seuils de dégâts égal à votre trait d'Incantation.",
-    "img": "icons/equipment/chest/robe-layered-teal.webp"
+    "img": "icons/equipment/chest/robe-layered-teal.webp",
+    "modifiers": {
+      "thresholdSpellcastBonus": true
+    }
   },
   {
     "id": "bcQUh4QG3qFX0Vx6",
@@ -361,7 +414,10 @@
     "severe": 31,
     "heavy": false,
     "desc": "Enchantée : Bonus aux seuils de dégâts égal à votre trait d'Incantation.",
-    "img": "icons/equipment/chest/robe-collared-pink.webp"
+    "img": "icons/equipment/chest/robe-collared-pink.webp",
+    "modifiers": {
+      "thresholdSpellcastBonus": true
+    }
   },
   {
     "id": "qPxlM4h0VzblCEdd",
@@ -374,7 +430,10 @@
     "severe": 27,
     "heavy": true,
     "desc": "Massive : −1 en Évasion ; lorsque vous subissez des dégâts Graves, marquez 1 Stress.",
-    "img": "icons/equipment/chest/breastplate-metal-scaled-grey.webp"
+    "img": "icons/equipment/chest/breastplate-metal-scaled-grey.webp",
+    "modifiers": {
+      "evasion": -1
+    }
   },
   {
     "id": "nibfdNtp2PtxvbVz",
@@ -400,7 +459,12 @@
     "severe": 14,
     "heavy": false,
     "desc": "Encombrante : −1 en Finesse.",
-    "img": "icons/equipment/chest/breastplate-banded-steel-gold.webp"
+    "img": "icons/equipment/chest/breastplate-banded-steel-gold.webp",
+    "modifiers": {
+      "traits": {
+        "finesse": -1
+      }
+    }
   },
   {
     "id": "HLAgfHHCJjdqnYPC",
@@ -426,7 +490,13 @@
     "severe": 44,
     "heavy": true,
     "desc": "Très lourde : −2 en Évasion ; −1 en Agilité.",
-    "img": "icons/equipment/chest/breastplate-layered-steel-blue-gold.webp"
+    "img": "icons/equipment/chest/breastplate-layered-steel-blue-gold.webp",
+    "modifiers": {
+      "evasion": -2,
+      "traits": {
+        "agility": -1
+      }
+    }
   },
   {
     "id": "TeMjFTO8sOULN30r",
@@ -452,7 +522,10 @@
     "severe": 20,
     "heavy": false,
     "desc": "Renforcée : Lorsque vous marquez votre dernier emplacement d'armure, augmentez vos seuils de dégâts de +2 jusqu'à ce qu'au moins 1 emplacement soit effacé.",
-    "img": "icons/equipment/chest/breastplate-layered-leather-brown-silver.webp"
+    "img": "icons/equipment/chest/breastplate-layered-leather-brown-silver.webp",
+    "modifiers": {
+      "thresholdLastSlotBonus": 2
+    }
   },
   {
     "id": "hG0g8lMEGcEtDxKO",
@@ -504,7 +577,10 @@
     "severe": 23,
     "heavy": false,
     "desc": "Souple : +1 en Évasion.",
-    "img": "icons/equipment/chest/breastplate-purple.webp"
+    "img": "icons/equipment/chest/breastplate-purple.webp",
+    "modifiers": {
+      "evasion": 1
+    }
   },
   {
     "id": "tN8kAeBvNKM3EBFo",
@@ -530,7 +606,12 @@
     "severe": 23,
     "heavy": false,
     "desc": "Encombrante : −1 en Finesse.",
-    "img": "icons/equipment/chest/breastplate-sculpted-green.webp"
+    "img": "icons/equipment/chest/breastplate-sculpted-green.webp",
+    "modifiers": {
+      "traits": {
+        "finesse": -1
+      }
+    }
   },
   {
     "id": "VD08FahK2W2zXoBK",
@@ -569,7 +650,10 @@
     "severe": 43,
     "heavy": true,
     "desc": "Massive : −1 en Évasion ; lorsque vous subissez des dégâts Graves, marquez 1 Stress.",
-    "img": "icons/equipment/chest/breastplate-layered-leather-studded-black.webp"
+    "img": "icons/equipment/chest/breastplate-layered-leather-studded-black.webp",
+    "modifiers": {
+      "evasion": -1
+    }
   },
   {
     "id": "P4qAEDJUoNLgVRsA",
@@ -595,7 +679,10 @@
     "severe": 16,
     "heavy": true,
     "desc": "Massive : −1 en Évasion ; lorsque vous subissez des dégâts Graves, marquez 1 Stress.",
-    "img": "icons/equipment/chest/bullet-proof-vest-kevlar.webp"
+    "img": "icons/equipment/chest/bullet-proof-vest-kevlar.webp",
+    "modifiers": {
+      "evasion": -1
+    }
   },
   {
     "id": "z8dQR56ZNXmRE0w9",
@@ -660,7 +747,10 @@
     "severe": 20,
     "heavy": false,
     "desc": "Grimpante : +1 en Évasion ; vous pouvez marcher sur les murs aussi aisément qu'au sol.",
-    "img": "icons/creatures/webs/webthin-blue.webp"
+    "img": "icons/creatures/webs/webthin-blue.webp",
+    "modifiers": {
+      "evasion": 1
+    }
   },
   {
     "id": "yJFp1bfpecDcStVK",
@@ -673,7 +763,10 @@
     "severe": 11,
     "heavy": false,
     "desc": "Souple : +1 en Évasion.",
-    "img": "icons/equipment/chest/vest-leather-tattered-white.webp"
+    "img": "icons/equipment/chest/vest-leather-tattered-white.webp",
+    "modifiers": {
+      "evasion": 1
+    }
   },
   {
     "id": "c6tMXz4rPf9ioQrf",
@@ -686,7 +779,10 @@
     "severe": 32,
     "heavy": false,
     "desc": "Souple : +1 en Évasion.",
-    "img": "icons/equipment/chest/breastplate-layered-leather-blue-gold.webp"
+    "img": "icons/equipment/chest/breastplate-layered-leather-blue-gold.webp",
+    "modifiers": {
+      "evasion": 1
+    }
   },
   {
     "id": "mdQ69eFHyAQUDmE7",
@@ -712,7 +808,10 @@
     "severe": 31,
     "heavy": true,
     "desc": "Lourde : −1 en Évasion.",
-    "img": "icons/equipment/chest/breastplate-banded-steel-gold.webp"
+    "img": "icons/equipment/chest/breastplate-banded-steel-gold.webp",
+    "modifiers": {
+      "evasion": -1
+    }
   },
   {
     "id": "gNuhJUzazz3mKWkU",
@@ -725,7 +824,10 @@
     "severe": 22,
     "heavy": false,
     "desc": "Enchantée : Bonus aux seuils de dégâts égal à votre trait d'Incantation.",
-    "img": "icons/equipment/chest/robe-layered-red.webp"
+    "img": "icons/equipment/chest/robe-layered-red.webp",
+    "modifiers": {
+      "thresholdSpellcastBonus": true
+    }
   },
   {
     "id": "Tptgl5WOj76TyFn7",
@@ -764,7 +866,10 @@
     "severe": 27,
     "heavy": false,
     "desc": "Vigilante : +2 en Évasion.",
-    "img": "icons/equipment/chest/breastplate-purple.webp"
+    "img": "icons/equipment/chest/breastplate-purple.webp",
+    "modifiers": {
+      "evasion": 2
+    }
   },
   {
     "id": "UdUJNa31WxFW2noa",
@@ -777,7 +882,13 @@
     "severe": 17,
     "heavy": true,
     "desc": "Très lourde : −2 en Évasion ; −1 en Agilité.",
-    "img": "icons/equipment/chest/breastplate-collared-steel.webp"
+    "img": "icons/equipment/chest/breastplate-collared-steel.webp",
+    "modifiers": {
+      "evasion": -2,
+      "traits": {
+        "agility": -1
+      }
+    }
   },
   {
     "id": "AHazopFnwVenDXqW",
@@ -790,7 +901,11 @@
     "severe": 39,
     "heavy": false,
     "desc": "Harmonisée : Votre maximum de cartes de domaine en main est réduit de 1, mais vous gagnez un bonus aux seuils de dégâts égal à votre palier.",
-    "img": "icons/equipment/chest/tech-red.webp"
+    "img": "icons/equipment/chest/tech-red.webp",
+    "modifiers": {
+      "maxHandDelta": -1,
+      "thresholdTierBonus": true
+    }
   },
   {
     "id": "QUNaQ3f6U2rxu21f",
@@ -816,7 +931,10 @@
     "severe": 15,
     "heavy": true,
     "desc": "Lourde : −1 en Évasion.",
-    "img": "icons/equipment/chest/breastplate-scale-grey.webp"
+    "img": "icons/equipment/chest/breastplate-scale-grey.webp",
+    "modifiers": {
+      "evasion": -1
+    }
   },
   {
     "id": "K5WkjS0NGqHYmhU3",
@@ -829,7 +947,10 @@
     "severe": 24,
     "heavy": true,
     "desc": "Lourde : −1 en Évasion.",
-    "img": "icons/equipment/chest/breastplate-metal-scaled-grey.webp"
+    "img": "icons/equipment/chest/breastplate-metal-scaled-grey.webp",
+    "modifiers": {
+      "evasion": -1
+    }
   },
   {
     "id": "t91M61pSCMKStTNt",
@@ -855,7 +976,13 @@
     "severe": 28,
     "heavy": true,
     "desc": "Très lourde : −2 en Évasion ; −1 en Agilité.",
-    "img": "icons/equipment/chest/breastplate-cuirass-steel-grey.webp"
+    "img": "icons/equipment/chest/breastplate-cuirass-steel-grey.webp",
+    "modifiers": {
+      "evasion": -2,
+      "traits": {
+        "agility": -1
+      }
+    }
   },
   {
     "id": "pRMYSsBa1T5NcKZZ",
@@ -908,7 +1035,10 @@
     "heavy": false,
     "desc": "Souple : +1 en Évasion.",
     "campaign": "everyday",
-    "img": "icons/equipment/chest/vest-leather-tattered-white.webp"
+    "img": "icons/equipment/chest/vest-leather-tattered-white.webp",
+    "modifiers": {
+      "evasion": 1
+    }
   },
   {
     "id": "yz87i9LM2hx5Wbgo",
@@ -936,7 +1066,10 @@
     "heavy": true,
     "desc": "Lourde : −1 en Évasion.",
     "campaign": "everyday",
-    "img": "icons/equipment/chest/breastplate-scale-grey.webp"
+    "img": "icons/equipment/chest/breastplate-scale-grey.webp",
+    "modifiers": {
+      "evasion": -1
+    }
   },
   {
     "id": "byGJbygxu4CdmyKI",
@@ -950,7 +1083,13 @@
     "heavy": true,
     "desc": "Très lourde : −2 en Évasion ; −1 en Agilité.",
     "campaign": "everyday",
-    "img": "icons/equipment/chest/breastplate-collared-steel.webp"
+    "img": "icons/equipment/chest/breastplate-collared-steel.webp",
+    "modifiers": {
+      "evasion": -2,
+      "traits": {
+        "agility": -1
+      }
+    }
   },
   {
     "id": "SH74saDP7Jrtj057",
@@ -964,7 +1103,10 @@
     "heavy": false,
     "desc": "Éclatante : Bonus aux seuils de dégâts égal à vos emplacements d'armure non marqués.",
     "campaign": "monster",
-    "img": "icons/equipment/chest/breastplate-collared-leather-grey.webp"
+    "img": "icons/equipment/chest/breastplate-collared-leather-grey.webp",
+    "modifiers": {
+      "thresholdFreeSlotsBonus": true
+    }
   },
   {
     "id": "lJBpMfQrChlhPi4Y",
@@ -978,7 +1120,10 @@
     "heavy": false,
     "desc": "Éclatante : Bonus aux seuils de dégâts égal à vos emplacements d'armure non marqués.",
     "campaign": "monster",
-    "img": "icons/equipment/chest/breastplate-collared-leather-grey.webp"
+    "img": "icons/equipment/chest/breastplate-collared-leather-grey.webp",
+    "modifiers": {
+      "thresholdFreeSlotsBonus": true
+    }
   },
   {
     "id": "yHVDV7KrgA342mTI",
@@ -992,7 +1137,10 @@
     "heavy": false,
     "desc": "Éclatante : Bonus aux seuils de dégâts égal à vos emplacements d'armure non marqués.",
     "campaign": "monster",
-    "img": "icons/equipment/chest/breastplate-collared-leather-grey.webp"
+    "img": "icons/equipment/chest/breastplate-collared-leather-grey.webp",
+    "modifiers": {
+      "thresholdFreeSlotsBonus": true
+    }
   },
   {
     "id": "vH7TxRRuVbk6xivR",
@@ -1006,7 +1154,10 @@
     "heavy": false,
     "desc": "Éclatante : Bonus aux seuils de dégâts égal à vos emplacements d'armure non marqués.",
     "campaign": "monster",
-    "img": "icons/equipment/chest/breastplate-collared-leather-grey.webp"
+    "img": "icons/equipment/chest/breastplate-collared-leather-grey.webp",
+    "modifiers": {
+      "thresholdFreeSlotsBonus": true
+    }
   },
   {
     "id": "njBn9tIh3i3u7jFc",

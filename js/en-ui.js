@@ -627,7 +627,8 @@ export const EN_UI = {
   'Points d\'amélioration :': 'Improvement points:',
   '★ Récompense de niveau': '★ Level reward',
   '✦ Seuils de dégâts :': '✦ Damage thresholds:',
-  'automatique (Mineur · Majeur · Sévère)': 'automatic (Minor · Major · Severe)',
+  'automatique (Majeur · Sévère)': 'automatic (Major · Severe)',
+  '(Majeur · Sévère)': '(Major · Severe)',
   '✦ Gagnez une': '✦ Gain an',
   'Expérience supplémentaire': 'additional Experience',
   '— nommez-la ci-dessous': '— name it below',
@@ -921,6 +922,7 @@ export const EN_UI = {
   'Aucune arme disponible.': 'No weapons available.',
   'Aucune armure disponible.': 'No armor available.',
   'Palier brut :': 'Raw tier:',
+  'Vitalité placée de façon permanente au caveau.': 'Vitality placed permanently in your vault.',
 };
 
 
@@ -944,4 +946,5 @@ export const EN_PATTERNS = [
   [/\b(\d+)\s+dés\b/g, '$1 dice'],
   [/\b(\d+)\s+dé(?=\s|[!?.,;:]|$)/g, '$1 die'],
   [/(?:LANCER|ROLL)\s+(\d+)\s+(?:dice|die)\s*!/g, (_, n) => `ROLL ${n} ${Number(n) === 1 ? 'die' : 'dice'}!`],
+  [/(\d+)\s+carte\(s\)\s+placée\(s\)\s+au\s+caveau\s+—\s+(\d+)\s+cartes\s+en\s+main\s+maximum\./g, '$1 card(s) placed in the vault — $2 cards in hand maximum.'],
 ];

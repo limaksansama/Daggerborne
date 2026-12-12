@@ -1,6 +1,6 @@
 /* Dés de Dualité */
 import { $, el, esc, T, data, toast, getState, getChar, saveChar, parseHash } from '../core.js';
-import { equipmentPenalty } from '../rules.js';
+import { computeEquipmentModifiers, resolveBeastform, calcCompanionStats } from '../rules.js';
 import { rollDuality } from '../dice3d.js';
 
 import { t, getLang } from '../i18n.js';
@@ -16,27 +16,19 @@ export async function render(main, params) {
 
   let effTraits = c ? { ...c.traits } : null;
   let bfMeta = null;
-  let gearPen = {};
+  let activeBf = null;
+  let equipMods = null;
   if (c) {
-    const beastforms = c.beastform?.id ? await data('beastforms') : [];
-    bfMeta = c.beastform?.id ? beastforms.find(b => b.id === c.beastform.id) : null;
-    let bfTrait = bfMeta?.trait;
-    let bfBonus = bfMeta?.traitBonus || 0;
-    if (bfMeta && bfTrait === 'variable') {
-      const baseBf = c.beastform?.baseId ? beastforms.find(b => b.id === c.beastform.baseId) : null;
-      if (baseBf) {
-        bfTrait = baseBf.trait;
-        bfBonus += baseBf.traitBonus || 0;
-      } else {
-        bfTrait = Object.keys(c.traits || {}).reduce((best, k) => ((c.traits[k] || 0) > (c.traits[best] || 0) ? k : best), 'agility');
-      }
-    }
-    gearPen = equipmentPenalty([
-      c.armorCard?.feature,
-      ...(c.weapons || []).filter(w => (w.state || 'active') === 'active').map(w => w.feature),
+    const [beastforms, weapons, armors] = await Promise.all([
+      c.beastform?.id ? data('beastforms') : Promise.resolve([]),
+      data('weapons'),
+      data('armors'),
     ]);
+    bfMeta = c.beastform?.id ? beastforms.find(b => b.id === c.beastform.id) : null;
+    activeBf = resolveBeastform(bfMeta, c.beastform, beastforms, c.traits);
+    equipMods = computeEquipmentModifiers(c, { weapons, armors });
     for (const k of Object.keys(T.traits)) {
-      effTraits[k] = (c.traits[k] || 0) + (bfMeta && bfTrait === k ? bfBonus : 0) + (gearPen[k] || 0);
+      effTraits[k] = (c.traits[k] || 0) + (activeBf && activeBf.trait === k ? (activeBf.traitBonus || 0) : 0) + (equipMods.traits?.[k] || 0);
     }
   }
 

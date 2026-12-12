@@ -172,8 +172,42 @@ test('les données FR utilisent le vocabulaire de l’application et les cartes 
 test('les coûts Espoir/Stress des cartes sont détectés en FR et EN', () => {
   const frCards = readJson('data/domainCards.json');
   const enCards = readJson('data/en/domainCards.json');
-  assert.ok(frCards.filter((c) => featParse(c.desc).stress).length >= 15);
-  assert.ok(frCards.filter((c) => featParse(c.desc).hope).length >= 35);
-  assert.ok(enCards.filter((c) => featParse(c.desc).stress).length >= 60);
-  assert.ok(enCards.filter((c) => featParse(c.desc).hope).length >= 60);
+  const frStress = frCards.filter((c) => featParse(c.desc).stress).length;
+  const enStress = enCards.filter((c) => featParse(c.desc).stress).length;
+  const frHope = frCards.filter((c) => featParse(c.desc).hope).length;
+  const enHope = enCards.filter((c) => featParse(c.desc).hope).length;
+  assert.ok(frStress >= 45);
+  assert.ok(frHope >= 60);
+  assert.ok(enStress >= 45);
+  assert.ok(enHope >= 60);
+  assert.equal(frStress, enStress);
+  assert.equal(frHope, enHope);
 });
+
+test('batch 4 parity: toutes les classes ont startingItems et armures/armes partagent les mêmes modifiers FR/EN', () => {
+  for (const rel of ['data/classes.json', 'data/en/classes.json']) {
+    const classes = readJson(rel);
+    assert.equal(classes.length, 13);
+    for (const cl of classes) {
+      assert.ok(Array.isArray(cl.startingItems) && cl.startingItems.length > 0, `startingItems manquant sur ${cl.en} dans ${rel}`);
+      for (const it of cl.startingItems) {
+        assert.ok(it.name && Number(it.qty) >= 1, `Entrée startingItems invalide sur ${cl.en}`);
+      }
+    }
+  }
+
+  for (const [frRel, enRel] of [['data/armors.json', 'data/en/armors.json'], ['data/weapons.json', 'data/en/weapons.json']]) {
+    const fr = readJson(frRel);
+    const en = readJson(enRel);
+    const enById = new Map(en.map((x) => [x.id, x]));
+    let withMods = 0;
+    for (const item of fr) {
+      const other = enById.get(item.id);
+      assert.ok(other, `${item.id} manquant dans ${enRel}`);
+      assert.deepEqual(item.modifiers || null, other.modifiers || null, `modifiers divergents pour ${item.id} (${item.en})`);
+      if (item.modifiers) withMods++;
+    }
+    assert.ok(withMods >= 35, `Expected structured modifiers on ${frRel}, got ${withMods}`);
+  }
+});
+

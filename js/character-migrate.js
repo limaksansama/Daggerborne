@@ -4,11 +4,9 @@
    changement de langue. Module sans DOM, donc testable comme rules.js. */
 import { t, getLang, L } from './i18n.js';
 import { uid, saveChar } from './core.js';
+import { unlockedSubclassFeatures, tierOf, BEASTBOUND_SUBCLASS_ID, isPermanentVaultCard } from './rules.js';
 
-/* Sous-classe Beastbound : seul migrate() s'en sert. */
-const BEASTBOUND_SUBCLASS_ID = 'TIUsIlTS1WkK5vr2';
-
-export function migrate(c, weapons, armors, subclasses, classes, generalItems = [], ancestries = [], communities = [], classesFr = [], classesEn = [], subclassesFr = [], subclassesEn = [], ancestriesFr = [], ancestriesEn = [], generalItemsFr = []) {
+export function migrate(c, weapons, armors, subclasses, classes, generalItems = [], ancestries = [], communities = [], classesFr = [], classesEn = [], subclassesFr = [], subclassesEn = [], ancestriesFr = [], ancestriesEn = [], generalItemsFr = [], transformations = [], transformationsFr = []) {
   let dirty = false;
   if (!c.className && c.classId && classes) {
     const cl = classes.find(x => x.id === c.classId);
@@ -28,7 +26,9 @@ export function migrate(c, weapons, armors, subclasses, classes, generalItems = 
   if (typeof c.scars !== 'number') { c.scars = 0; dirty = true; }
   c.scars = Math.max(0, Math.min(6, c.scars));
   const subMatch = subclasses?.find(s => s.id === c.subclassId);
-  if ((c.subclassId === BEASTBOUND_SUBCLASS_ID || subMatch?.en === 'Beastbound') && !c.companion) {
+  const mcSubId = c.multiclassSubclassId || c.multiclassSubId;
+  const mcSubMatch = mcSubId ? subclasses?.find(s => s.id === mcSubId) : null;
+  if ((c.subclassId === BEASTBOUND_SUBCLASS_ID || subMatch?.en === 'Beastbound' || mcSubId === BEASTBOUND_SUBCLASS_ID || mcSubMatch?.en === 'Beastbound') && !c.companion) {
     c.companion = {
       name: t('sheetCompanion'), species: 'Louveteau / Faucon / Lynx…', evasion: 10,
       dice: 'd6', range: 'Mêlée', dmgType: 'phy', attackName: 'Attaque coordonnée',
@@ -48,6 +48,22 @@ export function migrate(c, weapons, armors, subclasses, classes, generalItems = 
     if (subName) { c.subclassText = subName; dirty = true; }
   }
   if (c.transformation === undefined) { c.transformation = ''; dirty = true; }
+  if (c.transformationId === undefined) { c.transformationId = ''; dirty = true; }
+  if (c.multiclassed && !c.multiclassTier) {
+    const mcEntry = Object.entries(c.tierUses || {}).find(([, u]) => (u?.multiclass || 0) > 0);
+    c.multiclassTier = mcEntry ? Number(mcEntry[0]) : (tierOf(c.level) >= 3 ? tierOf(c.level) : 3);
+    dirty = true;
+  }
+  if (c.multiclassSubId && !c.multiclassSubclassId) {
+    c.multiclassSubclassId = c.multiclassSubId;
+    dirty = true;
+  }
+  if (c.multiclassed && !c.multiclassSpellcastTrait) {
+    const inferredSc = subMatch?.spellcastTrait && !mcSubMatch?.spellcastTrait
+      ? subMatch.spellcastTrait
+      : (!subMatch?.spellcastTrait && mcSubMatch?.spellcastTrait ? mcSubMatch.spellcastTrait : null);
+    if (inferredSc) { c.multiclassSpellcastTrait = inferredSc; dirty = true; }
+  }
   if (c.portrait === undefined) { c.portrait = ''; dirty = true; }
   if (!Array.isArray(c.experiences)) { c.experiences = []; dirty = true; }
   while (c.experiences.length < 5) { c.experiences.push({ name: '', mod: 2 }); dirty = true; }
@@ -66,7 +82,7 @@ export function migrate(c, weapons, armors, subclasses, classes, generalItems = 
   const clForFeat = classes?.find(x => x.id === c.classId);
   if (subMatch?.features?.length) {
     const takenCount = Object.values(c.subcardTaken || {}).filter(Boolean).length;
-    const minSubcards = Math.min(subMatch.features.length, 1 + takenCount);
+    const minSubcards = Math.min(3, 1 + takenCount);
     if ((c.subcardCount || 0) < minSubcards) { c.subcardCount = minSubcards; dirty = true; }
   }
   if (!c.customClassFeature && (clForFeat?.features?.length || subMatch?.features?.length || c.multiclassed)) {
@@ -75,11 +91,14 @@ export function migrate(c, weapons, armors, subclasses, classes, generalItems = 
       ...(classesFr?.find(x => x.id === c.classId)?.features || []).map(f => f.name),
       ...(classesEn?.find(x => x.id === c.classId)?.features || []).map(f => f.name),
     ].filter(Boolean));
-    const subCount = Math.min(subMatch?.features?.length || 0, Math.max(1, c.subcardCount || 1));
+    const subCards = Math.max(1, Math.min(3, c.subcardCount || 1));
     const subFeatNames = new Set([
       ...(subMatch?.features || []).map(f => f.name),
       ...(subclassesFr?.find(s => s.id === c.subclassId)?.features || []).map(f => f.name),
       ...(subclassesEn?.find(s => s.id === c.subclassId)?.features || []).map(f => f.name),
+      ...(mcSubMatch?.features || []).map(f => f.name),
+      ...(subclassesFr?.find(s => s.id === mcSubId)?.features || []).map(f => f.name),
+      ...(subclassesEn?.find(s => s.id === mcSubId)?.features || []).map(f => f.name),
     ].filter(Boolean));
     const mcFr = c.multiclassClassId ? classesFr?.find(x => x.id === c.multiclassClassId) : null;
     const mcEn = c.multiclassClassId ? classesEn?.find(x => x.id === c.multiclassClassId) : null;
@@ -102,12 +121,14 @@ export function migrate(c, weapons, armors, subclasses, classes, generalItems = 
       return !isClassBlock && !isSubBlock && !isMcBlock;
     });
     const desiredClassBlocks = (clForFeat?.features || []).map(f => `• ${f.name} — ${f.desc}`);
-    const desiredSubBlocks = (subMatch?.features || []).slice(0, subCount).map(f => `✦ ${f.name} — ${f.desc}`);
+    const desiredSubBlocks = unlockedSubclassFeatures(subMatch, subCards).map(f => `✦ ${f.name} — ${f.desc}`);
     const desiredMcBlocks = [];
     if (c.multiclassed && mcCur) {
       const mcPrefix = getLang() === 'en' ? '〔Multiclass〕' : '〔Multiclassage〕';
-      const mcFeats = (mcCur.features || []).map(f => `✦ ${f.name} — ${f.desc}`).join('\n');
-      desiredMcBlocks.push(`${mcPrefix} ${mcCur.fr}${mcFeats ? '\n' + mcFeats : ''}`);
+      const mcFeats = (mcCur.features || []).map(f => `✦ ${f.name} — ${f.desc}`);
+      const mcSubFeats = mcSubMatch ? unlockedSubclassFeatures(mcSubMatch, 1).map(f => `✦ ${f.name} — ${f.desc}`) : [];
+      const mcLines = [...mcFeats, ...mcSubFeats].join('\n');
+      desiredMcBlocks.push(`${mcPrefix} ${mcCur.fr}${mcLines ? '\n' + mcLines : ''}`);
     }
     const nextClassFeature = [...desiredClassBlocks, ...desiredSubBlocks, ...desiredMcBlocks, ...remaining].join('\n\n');
     if (nextClassFeature !== c.classFeature) {
@@ -123,7 +144,9 @@ export function migrate(c, weapons, armors, subclasses, classes, generalItems = 
         uid: uid(), compendiumId: w.id, name: w.fr, trait: w.trait, range: w.range,
         dice: w.dice, dmgBonus: w.dmgBonus || 0, dmgType: w.dmgType, feature: w.desc || '',
         hands: w.burden === 'twoHanded' ? 'two' : 'one',
-        state: 'active', primary: false, secondary: false, ...extra,
+        state: 'active', primary: false, secondary: false,
+        ...(w.modifiers ? { modifiers: w.modifiers } : {}),
+        ...extra,
       };
     };
     c.weapons = [
@@ -138,6 +161,10 @@ export function migrate(c, weapons, armors, subclasses, classes, generalItems = 
       if (!def) continue;
       if (w.dmgBonus === undefined) { w.dmgBonus = def.dmgBonus || 0; dirty = true; }
       if (!w.feature && def.desc) { w.feature = def.desc; dirty = true; }
+      if (!w.customFeature && def.modifiers && JSON.stringify(w.modifiers || null) !== JSON.stringify(def.modifiers)) {
+        w.modifiers = def.modifiers;
+        dirty = true;
+      }
     }
   }
   if (!c.thresholds || c.thresholds.bonus === undefined) {
@@ -148,12 +175,18 @@ export function migrate(c, weapons, armors, subclasses, classes, generalItems = 
   if (!c.armorCard) {
     const ar = armors.find(a => a.id === c.armorId);
     c.armorCard = ar
-      ? { compendiumId: ar.id, name: ar.fr, baseScore: ar.armorScore, baseMajor: ar.major, baseSevere: ar.severe, feature: ar.desc || '' }
+      ? { compendiumId: ar.id, name: ar.fr, baseScore: ar.armorScore, baseMajor: ar.major, baseSevere: ar.severe, feature: ar.desc || '', ...(ar.modifiers ? { modifiers: ar.modifiers } : {}) }
       : { compendiumId: null, name: '', baseScore: 0, baseMajor: 0, baseSevere: 0, feature: '' };
     dirty = true;
   } else if (c.armorCard.compendiumId && !c.armorCard.feature && !c.armorCard.customFeature) {
     const ar = armors.find(a => a.id === c.armorCard.compendiumId);
     if (ar?.desc) { c.armorCard.feature = ar.desc; dirty = true; }
+  }
+  for (const dc of c.domainCards || []) {
+    if (isPermanentVaultCard(dc.cardId) && dc.inHand !== false) {
+      dc.inHand = false;
+      dirty = true;
+    }
   }
   if (!c.armorSlots || c.armorSlots.max !== 12) {
     c.armorSlots = { max: 12, used: Math.min(c.armorSlots?.used || 0, 12) };
@@ -225,14 +258,33 @@ export function migrate(c, weapons, armors, subclasses, classes, generalItems = 
     }
   }
   const comDef = communities?.find(x => x.id === c.community?.id);
-  if (comDef && (c.community?.fr !== comDef.fr || c.community?.ability !== comDef.ability)) {
+  if (comDef && (c.community?.fr !== comDef.fr || JSON.stringify(c.community?.ability || null) !== JSON.stringify(comDef.ability || null))) {
     c.community = { ...c.community, fr: comDef.fr, ability: comDef.ability };
     dirty = true;
+  }
+  if (transformations?.length) {
+    let trDef = c.transformationId ? transformations.find(x => x.id === c.transformationId) : null;
+    if (!trDef && c.transformation) {
+      const trRaw = c.transformation.trim().toLowerCase();
+      trDef = transformations.find(x =>
+        x.id.toLowerCase() === trRaw || x.fr.toLowerCase() === trRaw || x.en.toLowerCase() === trRaw
+      ) || null;
+      if (!trDef && transformationsFr?.length) {
+        const frMatch = transformationsFr.find(x => x.fr.toLowerCase() === trRaw || x.en.toLowerCase() === trRaw);
+        if (frMatch) trDef = transformations.find(x => x.id === frMatch.id) || null;
+      }
+      if (trDef && c.transformationId !== trDef.id) { c.transformationId = trDef.id; dirty = true; }
+    }
+    if (trDef && c.transformation !== trDef.fr) {
+      c.transformation = trDef.fr;
+      dirty = true;
+    }
   }
   if (c.armorCard?.compendiumId) {
     const ar = armors.find(x => x.id === c.armorCard.compendiumId);
     if (ar) {
       /* Les champs modifiés par le joueur priment sur les valeurs SRD. */
+      const mods = !c.armorCard.customFeature && ar.modifiers ? ar.modifiers : (c.armorCard.customFeature ? undefined : c.armorCard.modifiers);
       const next = {
         compendiumId: ar.id,
         name: c.armorCard.customName ? c.armorCard.name : ar.fr,
@@ -240,6 +292,7 @@ export function migrate(c, weapons, armors, subclasses, classes, generalItems = 
         baseMajor: c.armorCard.customStats ? c.armorCard.baseMajor : ar.major,
         baseSevere: c.armorCard.customStats ? c.armorCard.baseSevere : ar.severe,
         feature: c.armorCard.customFeature ? c.armorCard.feature : (ar.desc || ''),
+        ...(mods ? { modifiers: mods } : {}),
         customName: !!c.armorCard.customName,
         customStats: !!c.armorCard.customStats,
         customFeature: !!c.armorCard.customFeature,

@@ -1,6 +1,6 @@
 /* Compendium — recherche et navigation dans toutes les données FR */
 import { $, $$, el, esc, go, T, data, toast, getChar, saveChar, getState, addToHand } from '../core.js';
-import { formatAtkBonus } from '../rules.js';
+import { formatAtkBonus, calcMaxLoadout, isPermanentVaultCard } from '../rules.js';
 
 import { t, getLang } from '../i18n.js';
 /* fonction (et non constante) : les libellés doivent suivre la langue courante,
@@ -407,7 +407,7 @@ async function showDetail(main, raw, type) {
     inner = `
       <h3>${esc(raw.fr)}</h3>
       <div class="ms-meta">${T.tiers[raw.tier]}${raw.campaign ? ` · ${esc(CAMPAIGN_LABELS[raw.campaign] || raw.campaign)}` : ''}</div>
-      <div class="ms-body"><p>Valeur d'armure : <b>${raw.armorScore}</b></p><p>Seuils de base : <b>${raw.major} / ${raw.severe}</b>${raw.heavy ? ' · Lourd (malus d’Évasion)' : ''}</p>
+      <div class="ms-body"><p>${t('cmpArmorScore')}${getLang() === 'en' ? ':' : ' :'} <b>${raw.armorScore}</b></p><p>${t('cmpBaseThresholds')}${getLang() === 'en' ? ':' : ' :'} <b>${raw.major} / ${raw.severe}</b>${raw.heavy ? ` · ${t('cmpHeavyPenalty')}` : ''}</p>
       ${raw.desc ? `<p><b style="color:var(--golden)">${t('sheetFeature')}${getLang() === 'en' ? ':' : ' :'}</b> ${esc(raw.desc)}</p>` : ''}</div>`;
   } else if (type === 'item') {
     const primaryDesc = getLang() === 'en'
@@ -545,13 +545,18 @@ async function showDetail(main, raw, type) {
     }));
   });
 
-  function addCard(charId, cardId) {
+  async function addCard(charId, cardId) {
     const c = getChar(charId);
     if (c.domainCards.some(x => x.cardId === cardId)) { toast(t('cmpAlreadyCollected')); return; }
-    /* limite de 5 cartes en main : l'excédent part au caveau (Fix 3, cohérent avec la fiche) */
-    const toHand = addToHand(c, cardId);
+    const [armors, weapons] = await Promise.all([data('armors'), data('weapons')]);
+    const maxHand = calcMaxLoadout(c, { armors, weapons });
+    const toHand = addToHand(c, cardId, maxHand);
     saveChar(c);
-    toast(toHand ? `« ${raw.fr} » ajoutée en main de ${c.name}.` : `« ${raw.fr} » ajoutée au caveau de ${c.name} (5 cartes en main maximum).`);
+    if (isPermanentVaultCard(cardId)) {
+      toast(`« ${raw.fr} » placée de façon permanente au caveau de ${c.name}.`);
+    } else {
+      toast(toHand ? `« ${raw.fr} » ajoutée en main de ${c.name}.` : `« ${raw.fr} » ajoutée au caveau de ${c.name} (${maxHand} cartes en main maximum).`);
+    }
   }
 }
 

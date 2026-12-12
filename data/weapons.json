@@ -91,9 +91,12 @@
     "range": "Mêlée",
     "dice": "d8",
     "dmgType": "mag",
-    "desc": "Protectrice : +1 au Valeur d'armure.",
+    "desc": "Protectrice : +1 à la Valeur d'armure.",
     "img": "icons/weapons/clubs/club-bone-blue.webp",
-    "dmgBonus": 3
+    "dmgBonus": 3,
+    "modifiers": {
+      "armorScore": 1
+    }
   },
   {
     "id": "MaJIROht7A9LxIZx",
@@ -107,9 +110,13 @@
     "range": "Mêlée",
     "dice": "d6",
     "dmgType": "phy",
-    "desc": "Barrière : +5 au Valeur d'armure ; −1 en Évasion.",
+    "desc": "Barrière : +5 à la Valeur d'armure ; −1 en Évasion.",
     "img": "icons/equipment/shield/kite-wooden-sigil-purple.webp",
-    "dmgBonus": 6
+    "dmgBonus": 6,
+    "modifiers": {
+      "armorScore": 5,
+      "evasion": -1
+    }
   },
   {
     "id": "dSIYc8RYX4el8IXg",
@@ -141,7 +148,10 @@
     "dmgType": "phy",
     "desc": "Massive : −1 en Évasion ; sur une attaque réussie, lancez un dé de dégâts supplémentaire et défaussez le plus bas.",
     "img": "icons/weapons/swords/greatsword-crossguard-silver.webp",
-    "dmgBonus": 6
+    "dmgBonus": 6,
+    "modifiers": {
+      "evasion": -1
+    }
   },
   {
     "id": "RPBABgpMFJK9YNQh",
@@ -301,7 +311,10 @@
     "dmgType": "phy",
     "desc": "Fiable : +1 aux jets d'attaque.",
     "img": "icons/weapons/bows/longbow-gold-pink.webp",
-    "dmgBonus": 5
+    "dmgBonus": 5,
+    "modifiers": {
+      "attackBonus": 1
+    }
   },
   {
     "id": "gA2tiET9VHGhwMoO",
@@ -317,7 +330,10 @@
     "dmgType": "mag",
     "desc": "Fiable : +1 aux jets d'attaque.",
     "img": "systems/daggerheart/assets/icons/documents/items/ArcaneWheelchair.webp",
-    "dmgBonus": 9
+    "dmgBonus": 9,
+    "modifiers": {
+      "attackBonus": 1
+    }
   },
   {
     "id": "Utt1GpoH1fhaTOtN",
@@ -333,7 +349,12 @@
     "dmgType": "phy",
     "desc": "Encombrante : −1 en Finesse.",
     "img": "icons/weapons/bows/bow-ornamental-carved-brown.webp",
-    "dmgBonus": 12
+    "dmgBonus": 12,
+    "modifiers": {
+      "traits": {
+        "finesse": -1
+      }
+    }
   },
   {
     "id": "ADQ8kuCcRnHVWUcT",
@@ -637,7 +658,10 @@
     "dmgType": "phy",
     "desc": "Matelassée : +5 aux seuils de dégâts.",
     "img": "icons/equipment/chest/coat-collared-red.webp",
-    "dmgBonus": 6
+    "dmgBonus": 6,
+    "modifiers": {
+      "thresholdsBonus": 5
+    }
   },
   {
     "id": "4e5pWxi2qohuGsWh",
@@ -717,7 +741,10 @@
     "dmgType": "phy",
     "desc": "Lourde : −1 en Évasion.",
     "img": "systems/daggerheart/assets/icons/documents/items/HeavyWheelchair.webp",
-    "dmgBonus": 3
+    "dmgBonus": 3,
+    "modifiers": {
+      "evasion": -1
+    }
   },
   {
     "id": "S0O1eZWhSWCeBD57",
@@ -781,7 +808,10 @@
     "dmgType": "phy",
     "desc": "Fiable : +1 aux jets d'attaque.",
     "img": "icons/weapons/swords/sword-guard-worn.webp",
-    "dmgBonus": 0
+    "dmgBonus": 0,
+    "modifiers": {
+      "attackBonus": 1
+    }
   },
   {
     "id": "32nYyMaeDWaakSxz",
@@ -829,7 +859,12 @@
     "dmgType": "phy",
     "desc": "Encombrante : −1 en Finesse.",
     "img": "icons/weapons/polearms/halberd-crescent-glowing.webp",
-    "dmgBonus": 11
+    "dmgBonus": 11,
+    "modifiers": {
+      "traits": {
+        "finesse": -1
+      }
+    }
   },
   {
     "id": "813nH6tqOjBEvJMV",
@@ -859,9 +894,13 @@
     "range": "Mêlée",
     "dice": "d6",
     "dmgType": "phy",
-    "desc": "Barrière : +4 au Valeur d'armure ; −1 en Évasion.",
+    "desc": "Barrière : +4 à la Valeur d'armure ; −1 en Évasion.",
     "img": "icons/equipment/shield/kite-wooden-thistle-pink.webp",
-    "dmgBonus": 4
+    "dmgBonus": 4,
+    "modifiers": {
+      "armorScore": 4,
+      "evasion": -1
+    }
   },
   {
     "id": "4maJHuMTgjBHX1Ij",
@@ -1053,7 +1092,10 @@
     "dmgType": "mag",
     "desc": "Liée : Bonus aux jets de dégâts égal à votre niveau.",
     "img": "icons/equipment/hand/gauntlet-plate-gold.webp",
-    "dmgBonus": 9
+    "dmgBonus": 9,
+    "modifiers": {
+      "damageLevelBonus": true
+    }
   },
   {
     "id": "2Fbf2cxLfbdGkU4I",
@@ -1165,7 +1207,10 @@
     "dmgType": "phy",
     "desc": "Fiable : +1 aux jets d'attaque.",
     "img": "icons/weapons/swords/sword-guard-bronze.webp",
-    "dmgBonus": 9
+    "dmgBonus": 9,
+    "modifiers": {
+      "attackBonus": 1
+    }
   },
   {
     "id": "IrtUj0UntBMNn49G",
@@ -1243,9 +1288,12 @@
     "range": "Mêlée",
     "dice": "d4",
     "dmgType": "phy",
-    "desc": "Protectrice : +4 au Valeur d'armure.",
+    "desc": "Protectrice : +4 à la Valeur d'armure.",
     "img": "icons/equipment/shield/round-wooden-boss-steel-yellow-blue.webp",
-    "dmgBonus": 6
+    "dmgBonus": 6,
+    "modifiers": {
+      "armorScore": 4
+    }
   },
   {
     "id": "A3kISypsGh9MNndo",
@@ -1261,7 +1309,10 @@
     "dmgType": "phy",
     "desc": "Matelassée : +2 aux seuils de dégâts.",
     "img": "icons/commodities/cloth/cloth-bolt-purple.webp",
-    "dmgBonus": 0
+    "dmgBonus": 0,
+    "modifiers": {
+      "thresholdsBonus": 2
+    }
   },
   {
     "id": "eRfEi6a3Pb2dDrLP",
@@ -1341,7 +1392,11 @@
     "dmgType": "phy",
     "desc": "Intrépide : −1 en Évasion ; +3 au seuil de dégâts Graves.",
     "img": "icons/weapons/swords/greatsword-crossguard-embossed-gold.webp",
-    "dmgBonus": 7
+    "dmgBonus": 7,
+    "modifiers": {
+      "evasion": -1,
+      "severeThresholdBonus": 3
+    }
   },
   {
     "id": "pK6dsNABKKp1CIGN",
@@ -1515,9 +1570,13 @@
     "range": "Mêlée",
     "dice": "d6",
     "dmgType": "phy",
-    "desc": "Double usage : +1 au Valeur d'armure ; +1 aux dégâts de l'arme principale en Mêlée.",
+    "desc": "Double usage : +1 à la Valeur d'armure ; +1 aux dégâts de l'arme principale en Mêlée.",
     "img": "icons/equipment/shield/targe-wooden-boss-steel-brown.webp",
-    "dmgBonus": 2
+    "dmgBonus": 2,
+    "modifiers": {
+      "armorScore": 1,
+      "primaryMeleeDamage": 1
+    }
   },
   {
     "id": "MyGz8nd5sieRQ7zl",
@@ -1547,9 +1606,12 @@
     "range": "Mêlée",
     "dice": "d4",
     "dmgType": "mag",
-    "desc": "Protectrice : +4 au Valeur d'armure.",
+    "desc": "Protectrice : +4 à la Valeur d'armure.",
     "img": "icons/equipment/shield/heater-steel-segmented-purple.webp",
-    "dmgBonus": 6
+    "dmgBonus": 6,
+    "modifiers": {
+      "armorScore": 4
+    }
   },
   {
     "id": "Bm5jlRxmF5Yn72DV",
@@ -1709,7 +1771,12 @@
     "dmgType": "phy",
     "desc": "Encombrante : −1 en Finesse.",
     "img": "icons/weapons/bows/longbow-leather-green.webp",
-    "dmgBonus": 9
+    "dmgBonus": 9,
+    "modifiers": {
+      "traits": {
+        "finesse": -1
+      }
+    }
   },
   {
     "id": "f7hhHlZ5nL3AhYEM",
@@ -1837,7 +1904,10 @@
     "dmgType": "phy",
     "desc": "Matelassée : +3 aux seuils de dégâts.",
     "img": "icons/commodities/cloth/cloth-worn-leaf-green.webp",
-    "dmgBonus": 2
+    "dmgBonus": 2,
+    "modifiers": {
+      "thresholdsBonus": 3
+    }
   },
   {
     "id": "MAC6YWTo4lzSotQc",
@@ -1853,7 +1923,10 @@
     "dmgType": "phy",
     "desc": "Massive : −1 en Évasion ; sur une attaque réussie, lancez un dé de dégâts supplémentaire et défaussez le plus bas.",
     "img": "icons/weapons/swords/greatsword-crossguard-engraved-green.webp",
-    "dmgBonus": 9
+    "dmgBonus": 9,
+    "modifiers": {
+      "evasion": -1
+    }
   },
   {
     "id": "sIGXA4KMeYBUjcEO",
@@ -1901,7 +1974,10 @@
     "dmgType": "mag",
     "desc": "Fiable : +1 aux jets d'attaque.",
     "img": "icons/weapons/wands/wand-gem-green.webp",
-    "dmgBonus": 4
+    "dmgBonus": 4,
+    "modifiers": {
+      "attackBonus": 1
+    }
   },
   {
     "id": "1R4uzOpWD8bkYRUm",
@@ -1933,7 +2009,10 @@
     "dmgType": "phy",
     "desc": "Lourde : −1 en Évasion.",
     "img": "systems/daggerheart/assets/icons/documents/items/HeavyWheelchair.webp",
-    "dmgBonus": 6
+    "dmgBonus": 6,
+    "modifiers": {
+      "evasion": -1
+    }
   },
   {
     "id": "6gFvOFTE97QZ74Zr",
@@ -1997,7 +2076,12 @@
     "dmgType": "phy",
     "desc": "Encombrante : −1 en Finesse.",
     "img": "icons/weapons/bows/longbow-recurve-brown.webp",
-    "dmgBonus": 6
+    "dmgBonus": 6,
+    "modifiers": {
+      "traits": {
+        "finesse": -1
+      }
+    }
   },
   {
     "id": "IneW8aOnetrUsM8r",
@@ -2123,9 +2207,13 @@
     "range": "Mêlée",
     "dice": "d6",
     "dmgType": "phy",
-    "desc": "Barrière : +3 au Valeur d'armure ; −1 en Évasion.",
+    "desc": "Barrière : +3 à la Valeur d'armure ; −1 en Évasion.",
     "img": "icons/equipment/shield/pavise-wooden-seahorse-blue-white.webp",
-    "dmgBonus": 2
+    "dmgBonus": 2,
+    "modifiers": {
+      "armorScore": 3,
+      "evasion": -1
+    }
   },
   {
     "id": "OymmLywAhtBbjYjP",
@@ -2139,9 +2227,13 @@
     "range": "Très proche",
     "dice": "d6",
     "dmgType": "phy",
-    "desc": "Double usage : +1 au Valeur d'armure ; +1 aux dégâts de l'arme principale en Mêlée.",
+    "desc": "Double usage : +1 à la Valeur d'armure ; +1 aux dégâts de l'arme principale en Mêlée.",
     "img": "icons/weapons/staves/staff-mended.webp",
-    "dmgBonus": 4
+    "dmgBonus": 4,
+    "modifiers": {
+      "armorScore": 1,
+      "primaryMeleeDamage": 1
+    }
   },
   {
     "id": "4fQpVfQ3NVwTHStA",
@@ -2235,9 +2327,12 @@
     "range": "Mêlée",
     "dice": "d4",
     "dmgType": "phy",
-    "desc": "Protectrice : +1 au Valeur d'armure.",
+    "desc": "Protectrice : +1 à la Valeur d'armure.",
     "img": "icons/equipment/shield/buckler-wooden-boss-brown.webp",
-    "dmgBonus": 0
+    "dmgBonus": 0,
+    "modifiers": {
+      "armorScore": 1
+    }
   },
   {
     "id": "sg2W5XLnKduRaxL8",
@@ -2333,7 +2428,10 @@
     "dmgType": "phy",
     "desc": "Fidèle : +1 aux jets d'attaque effectués avec votre arme principale.",
     "img": "icons/weapons/hammers/hammer-double-sledge-engraved.webp",
-    "dmgBonus": 4
+    "dmgBonus": 4,
+    "modifiers": {
+      "primaryAttackBonus": 1
+    }
   },
   {
     "id": "6subq9ZgtKcnHB6u",
@@ -2349,7 +2447,12 @@
     "dmgType": "phy",
     "desc": "Incendiaire : −1 en Agilité ; sur une attaque réussie, toutes les créatures à portée Très proche de la cible marquent 1 PV.",
     "img": "icons/weapons/guns/gun-green.webp",
-    "dmgBonus": 12
+    "dmgBonus": 12,
+    "modifiers": {
+      "traits": {
+        "agility": -1
+      }
+    }
   },
   {
     "id": "CWrbnethuILXrEpA",
@@ -2381,7 +2484,12 @@
     "dmgType": "phy",
     "desc": "Encombrante : −1 en Finesse.",
     "img": "icons/weapons/polearms/spear-flared-purple.webp",
-    "dmgBonus": 5
+    "dmgBonus": 5,
+    "modifiers": {
+      "traits": {
+        "finesse": -1
+      }
+    }
   },
   {
     "id": "n0qB948TRIJ8nRtP",
@@ -2459,9 +2567,12 @@
     "range": "Mêlée",
     "dice": "d4",
     "dmgType": "phy",
-    "desc": "Protectrice : +2 au Valeur d'armure.",
+    "desc": "Protectrice : +2 à la Valeur d'armure.",
     "img": "icons/equipment/shield/round-wooden-reinforced-boss-steel.webp",
-    "dmgBonus": 2
+    "dmgBonus": 2,
+    "modifiers": {
+      "armorScore": 2
+    }
   },
   {
     "id": "Xt8tVSn5Fu6ly6LF",
@@ -2525,7 +2636,12 @@
     "dmgType": "phy",
     "desc": "Destructrice : −1 en Agilité ; sur une attaque réussie, tous les adversaires à portée Très proche marquent 1 Stress.",
     "img": "icons/weapons/swords/shortsword-hooked-blue.webp",
-    "dmgBonus": 11
+    "dmgBonus": 11,
+    "modifiers": {
+      "traits": {
+        "agility": -1
+      }
+    }
   },
   {
     "id": "QEvgVoz9xKBSKsGi",
@@ -2653,7 +2769,10 @@
     "dmgType": "phy",
     "desc": "Fiable : +1 aux jets d'attaque.",
     "img": "icons/weapons/sickles/scythe-wrapped-red.webp",
-    "dmgBonus": 5
+    "dmgBonus": 5,
+    "modifiers": {
+      "attackBonus": 1
+    }
   },
   {
     "id": "T5exRCqOXhrjSYnI",
@@ -2797,7 +2916,10 @@
     "dmgType": "phy",
     "desc": "Lourde : −1 en Évasion.",
     "img": "systems/daggerheart/assets/icons/documents/items/HeavyWheelchair.webp",
-    "dmgBonus": 9
+    "dmgBonus": 9,
+    "modifiers": {
+      "evasion": -1
+    }
   },
   {
     "id": "dEumq3BIZBk5xYTk",
@@ -2877,7 +2999,10 @@
     "dmgType": "phy",
     "desc": "Lourde : −1 en Évasion.",
     "img": "icons/weapons/hammers/hammer-double-engraved-green.webp",
-    "dmgBonus": 12
+    "dmgBonus": 12,
+    "modifiers": {
+      "evasion": -1
+    }
   },
   {
     "id": "MTG07z1KX5QTxcod",
@@ -2957,7 +3082,10 @@
     "dmgType": "phy",
     "desc": "Fiable : +1 aux jets d'attaque.",
     "img": "icons/weapons/swords/sword-guard-brown.webp",
-    "dmgBonus": 3
+    "dmgBonus": 3,
+    "modifiers": {
+      "attackBonus": 1
+    }
   },
   {
     "id": "ScjTkb9qrndhlk9S",
@@ -2989,7 +3117,10 @@
     "dmgType": "mag",
     "desc": "Fiable : +1 aux jets d'attaque.",
     "img": "systems/daggerheart/assets/icons/documents/items/ArcaneWheelchair.webp",
-    "dmgBonus": 3
+    "dmgBonus": 3,
+    "modifiers": {
+      "attackBonus": 1
+    }
   },
   {
     "id": "iq6IwvqchkJO0IOH",
@@ -3117,7 +3248,10 @@
     "dmgType": "phy",
     "desc": "Massive : −1 en Évasion ; sur une attaque réussie, lancez un dé de dégâts supplémentaire et défaussez le plus bas.",
     "img": "icons/weapons/swords/greatsword-crossguard-blue.webp",
-    "dmgBonus": 12
+    "dmgBonus": 12,
+    "modifiers": {
+      "evasion": -1
+    }
   },
   {
     "id": "mLbmYF15wm1kckMk",
@@ -3165,7 +3299,10 @@
     "dmgType": "phy",
     "desc": "Fiable : +1 aux jets d'attaque.",
     "img": "icons/weapons/bows/shortbow-leaves-green.webp",
-    "dmgBonus": 11
+    "dmgBonus": 11,
+    "modifiers": {
+      "attackBonus": 1
+    }
   },
   {
     "id": "av9MsZ7cdQFnVPy3",
@@ -3245,7 +3382,10 @@
     "dmgType": "mag",
     "desc": "Pompeuse : Requiert une Présence inférieure ou égale à 0 pour être maniée.",
     "img": "icons/weapons/swords/sword-runed-glowing.webp",
-    "dmgBonus": 4
+    "dmgBonus": 4,
+    "modifiers": {
+      "maxPresence": 0
+    }
   },
   {
     "id": "ZXh1GQahBiODfSTC",
@@ -3261,7 +3401,10 @@
     "dmgType": "phy",
     "desc": "Lourde : −1 en Évasion.",
     "img": "icons/weapons/hammers/hammer-double-engraved.webp",
-    "dmgBonus": 3
+    "dmgBonus": 3,
+    "modifiers": {
+      "evasion": -1
+    }
   },
   {
     "id": "0knd0ijjH4b6Fnbe",
@@ -3501,7 +3644,12 @@
     "dmgType": "phy",
     "desc": "Encombrante : −1 en Finesse.",
     "img": "icons/weapons/bows/longbow-recurve-leather-brown.webp",
-    "dmgBonus": 3
+    "dmgBonus": 3,
+    "modifiers": {
+      "traits": {
+        "finesse": -1
+      }
+    }
   },
   {
     "id": "HBoBo6aPc32Sp23n",
@@ -3533,7 +3681,10 @@
     "dmgType": "phy",
     "desc": "Fiable : +1 aux jets d'attaque.",
     "img": "icons/weapons/swords/sword-guard-embossed-green.webp",
-    "dmgBonus": 6
+    "dmgBonus": 6,
+    "modifiers": {
+      "attackBonus": 1
+    }
   },
   {
     "id": "fbDYUja3ll9vCtrB",
@@ -3565,7 +3716,10 @@
     "dmgType": "phy",
     "desc": "Aile acérée : Bonus aux jets de dégâts égal à votre Agilité.",
     "img": "icons/weapons/swords/sword-hooked.webp",
-    "dmgBonus": 5
+    "dmgBonus": 5,
+    "modifiers": {
+      "damageAgilityBonus": true
+    }
   },
   {
     "id": "nXjuBa215H1sTUK3",
@@ -3629,7 +3783,10 @@
     "dmgType": "phy",
     "desc": "Lourde : −1 en Évasion.",
     "img": "systems/daggerheart/assets/icons/documents/items/HeavyWheelchair.webp",
-    "dmgBonus": 12
+    "dmgBonus": 12,
+    "modifiers": {
+      "evasion": -1
+    }
   },
   {
     "id": "RsDsy7tIhrhaAQQc",
@@ -3659,9 +3816,12 @@
     "range": "Mêlée",
     "dice": "d4",
     "dmgType": "phy",
-    "desc": "Protectrice : +3 au Valeur d'armure.",
+    "desc": "Protectrice : +3 à la Valeur d'armure.",
     "img": "icons/equipment/shield/round-wooden-boss-gold-brown.webp",
-    "dmgBonus": 4
+    "dmgBonus": 4,
+    "modifiers": {
+      "armorScore": 3
+    }
   },
   {
     "id": "0t0clWlZgJ7oXZNM",
@@ -3739,9 +3899,13 @@
     "range": "Mêlée",
     "dice": "d6",
     "dmgType": "phy",
-    "desc": "Barrière : +2 au Valeur d'armure ; −1 en Évasion.",
+    "desc": "Barrière : +2 à la Valeur d'armure ; −1 en Évasion.",
     "img": "icons/equipment/shield/oval-wooden-boss-bronze.webp",
-    "dmgBonus": 0
+    "dmgBonus": 0,
+    "modifiers": {
+      "armorScore": 2,
+      "evasion": -1
+    }
   },
   {
     "id": "XEDRkuw3BhMoVBn9",
@@ -3787,9 +3951,12 @@
     "range": "Mêlée",
     "dice": "d4",
     "dmgType": "mag",
-    "desc": "Protectrice : +1 au Valeur d'armure.",
+    "desc": "Protectrice : +1 à la Valeur d'armure.",
     "img": "icons/equipment/shield/heater-embossed-gold.webp",
-    "dmgBonus": 0
+    "dmgBonus": 0,
+    "modifiers": {
+      "armorScore": 1
+    }
   },
   {
     "id": "LCuTrYXi4lhg6LqW",
@@ -3837,7 +4004,12 @@
     "dmgType": "phy",
     "desc": "Destructrice : −1 en Agilité ; sur une attaque réussie, tous les adversaires à portée Très proche marquent 1 Stress.",
     "img": "icons/weapons/axes/axe-battle-heavy-jagged.webp",
-    "dmgBonus": 13
+    "dmgBonus": 13,
+    "modifiers": {
+      "traits": {
+        "agility": -1
+      }
+    }
   },
   {
     "id": "Lquj9WY3GLEd2gUE",
@@ -3869,7 +4041,10 @@
     "dmgType": "phy",
     "desc": "Lourde : −1 en Évasion.",
     "img": "icons/weapons/hammers/hammer-double-engraved-ruby.webp",
-    "dmgBonus": 6
+    "dmgBonus": 6,
+    "modifiers": {
+      "evasion": -1
+    }
   },
   {
     "id": "ItWisJFNGMNWeaCV",
@@ -3933,7 +4108,10 @@
     "dmgType": "phy",
     "desc": "Massive : −1 en Évasion ; sur une attaque réussie, lancez un dé de dégâts supplémentaire et défaussez le plus bas.",
     "img": "icons/weapons/swords/greatsword-crossguard-barbed.webp",
-    "dmgBonus": 3
+    "dmgBonus": 3,
+    "modifiers": {
+      "evasion": -1
+    }
   },
   {
     "id": "nxGUpuHLmuKdKsDC",
@@ -3997,7 +4175,10 @@
     "dmgType": "phy",
     "desc": "Lourde : −1 en Évasion.",
     "img": "icons/weapons/hammers/hammer-double-engraved-gold.webp",
-    "dmgBonus": 9
+    "dmgBonus": 9,
+    "modifiers": {
+      "evasion": -1
+    }
   },
   {
     "id": "DdJFKHZ6UqG1X2oR",
@@ -4077,7 +4258,12 @@
     "dmgType": "phy",
     "desc": "Encombrante : −1 en Finesse.",
     "img": "icons/weapons/polearms/halberd-engraved-black.webp",
-    "dmgBonus": 2
+    "dmgBonus": 2,
+    "modifiers": {
+      "traits": {
+        "finesse": -1
+      }
+    }
   },
   {
     "id": "zSLx52U4Yltqx8F1",
@@ -4253,7 +4439,10 @@
     "dmgType": "mag",
     "desc": "Fiable : +1 aux jets d'attaque.",
     "img": "systems/daggerheart/assets/icons/documents/items/ArcaneWheelchair.webp",
-    "dmgBonus": 6
+    "dmgBonus": 6,
+    "modifiers": {
+      "attackBonus": 1
+    }
   },
   {
     "id": "F9PETfCQGwczBPif",
@@ -4269,7 +4458,12 @@
     "dmgType": "phy",
     "desc": "Encombrante : −1 en Finesse.",
     "img": "icons/weapons/polearms/halberd-crescent-worn.webp",
-    "dmgBonus": 5
+    "dmgBonus": 5,
+    "modifiers": {
+      "traits": {
+        "finesse": -1
+      }
+    }
   },
   {
     "id": "WQYrz7LfARoiV7hl",
@@ -4299,9 +4493,12 @@
     "range": "Mêlée",
     "dice": "d4",
     "dmgType": "mag",
-    "desc": "Protectrice : +2 au Valeur d'armure.",
+    "desc": "Protectrice : +2 à la Valeur d'armure.",
     "img": "icons/equipment/shield/heater-emossed-spiral-green.webp",
-    "dmgBonus": 2
+    "dmgBonus": 2,
+    "modifiers": {
+      "armorScore": 2
+    }
   },
   {
     "id": "acPGwIaUhx3R0mTq",
@@ -4491,9 +4688,12 @@
     "range": "Mêlée",
     "dice": "d10",
     "dmgType": "phy",
-    "desc": "Protectrice : +1 au Valeur d'armure.",
+    "desc": "Protectrice : +1 à la Valeur d'armure.",
     "img": "icons/weapons/axes/axe-battle-jagged.webp",
-    "dmgBonus": 7
+    "dmgBonus": 7,
+    "modifiers": {
+      "armorScore": 1
+    }
   },
   {
     "id": "Mn8ja5Oi1sXvvPSk",
@@ -4525,7 +4725,10 @@
     "dmgType": "phy",
     "desc": "Matelassée : +4 aux seuils de dégâts.",
     "img": "icons/equipment/chest/coat-collared-red.webp",
-    "dmgBonus": 4
+    "dmgBonus": 4,
+    "modifiers": {
+      "thresholdsBonus": 4
+    }
   },
   {
     "id": "YmTXwjVpXrnKTVso",
@@ -4539,9 +4742,12 @@
     "range": "Mêlée",
     "dice": "d4",
     "dmgType": "mag",
-    "desc": "Protectrice : +3 au Valeur d'armure.",
+    "desc": "Protectrice : +3 à la Valeur d'armure.",
     "img": "icons/equipment/shield/heater-stone-orange.webp",
-    "dmgBonus": 4
+    "dmgBonus": 4,
+    "modifiers": {
+      "armorScore": 3
+    }
   },
   {
     "id": "PReWrfuPjoNQuieo",
@@ -4573,7 +4779,12 @@
     "dmgType": "phy",
     "desc": "Encombrante : −1 en Finesse.",
     "img": "icons/weapons/polearms/halberd-crescent-steel.webp",
-    "dmgBonus": 8
+    "dmgBonus": 8,
+    "modifiers": {
+      "traits": {
+        "finesse": -1
+      }
+    }
   },
   {
     "id": "SLFrK0WmldPo0shz",
@@ -4781,7 +4992,10 @@
     "dmgType": "mag",
     "desc": "Fiable : +1 aux jets d'attaque.",
     "img": "systems/daggerheart/assets/icons/documents/items/ArcaneWheelchair.webp",
-    "dmgBonus": 0
+    "dmgBonus": 0,
+    "modifiers": {
+      "attackBonus": 1
+    }
   },
   {
     "id": "xK7Qo8WuldU8BhY0",
@@ -4829,7 +5043,10 @@
     "dmgType": "mag",
     "desc": "Fiable : +1 aux jets d'attaque.",
     "img": "icons/weapons/bows/longbow-gold-pink.webp",
-    "dmgBonus": 13
+    "dmgBonus": 13,
+    "modifiers": {
+      "attackBonus": 1
+    }
   },
   {
     "id": "GmTg3Fdne1UPNs8t",
@@ -5198,7 +5415,10 @@
     "dmgType": "phy",
     "desc": "Fiable : +1 aux jets d'attaque.",
     "campaign": "everyday",
-    "img": ""
+    "img": "",
+    "modifiers": {
+      "attackBonus": 1
+    }
   },
   {
     "id": "6ba2aijveSennOKP",
@@ -5232,7 +5452,10 @@
     "dmgType": "phy",
     "desc": "Lourde : −1 en Évasion.",
     "campaign": "everyday",
-    "img": ""
+    "img": "",
+    "modifiers": {
+      "evasion": -1
+    }
   },
   {
     "id": "bZoc5F4W3mxldB8b",
@@ -5283,7 +5506,10 @@
     "dmgType": "phy",
     "desc": "Massive : −1 en Évasion ; sur une attaque réussie, lancez un dé de dégâts supplémentaire et défaussez le plus bas.",
     "campaign": "everyday",
-    "img": ""
+    "img": "",
+    "modifiers": {
+      "evasion": -1
+    }
   },
   {
     "id": "CoAILOihxDTsAXba",
@@ -5436,7 +5662,12 @@
     "dmgType": "phy",
     "desc": "Encombrante : −1 en Finesse.",
     "campaign": "everyday",
-    "img": ""
+    "img": "",
+    "modifiers": {
+      "traits": {
+        "finesse": -1
+      }
+    }
   },
   {
     "id": "WntZcdCxHAKoMuVa",
@@ -5638,9 +5869,12 @@
     "dice": "d4",
     "dmgBonus": 0,
     "dmgType": "phy",
-    "desc": "Protectrice : +1 au Valeur d'armure.",
+    "desc": "Protectrice : +1 à la Valeur d'armure.",
     "campaign": "everyday",
-    "img": ""
+    "img": "",
+    "modifiers": {
+      "armorScore": 1
+    }
   },
   {
     "id": "zhkmMTWWAjftLq7g",
@@ -5655,9 +5889,13 @@
     "dice": "d6",
     "dmgBonus": 0,
     "dmgType": "phy",
-    "desc": "Barrière : +2 au Valeur d'armure ; −1 en Évasion.",
+    "desc": "Barrière : +2 à la Valeur d'armure ; −1 en Évasion.",
     "campaign": "everyday",
-    "img": ""
+    "img": "",
+    "modifiers": {
+      "armorScore": 2,
+      "evasion": -1
+    }
   },
   {
     "id": "fNkoOGBWvOgPuQzv",

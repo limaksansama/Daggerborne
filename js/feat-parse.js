@@ -5,9 +5,12 @@
 const AMOUNT = '(?:(\\d+)|un|une|a|an)';
 
 const FEAT_RE = {
-  hope: new RegExp(`(?:D[ée]pensez?|Spend)\\s+${AMOUNT}\\s*(?:Espoirs?|Hope)`, 'i'),
-  stress: new RegExp(`(?:[Mm]arquez|[Cc]ochez|[Mm]ark)\\s+${AMOUNT}\\s*(?:Stress)`, 'i'),
-  perRest: /(?:une\s+fois\s+par\s+(?:(?:long\s+)?repos|repos\s+(?:longs?|courts?))|once\s+per\s+(?:long\s+)?rest)/i,
+  hope: new RegExp(`(?:D[ée]pense[rz]|Spend)\\s+${AMOUNT}\\s*(?:Espoirs?|Hope)`, 'i'),
+  stress: new RegExp(
+    `(?<!(?:forces?\\s+(?:them|it|her|him|(?:a|the|all(?:\\s+\\w+)?)\\s+targets?)\\s+to|targets?\\s+must|they\\s+must|adversar(?:y|ies)\\s+must|creatures?\\s+must|must|would|instead\\s+of|l[’']oblige[rz]?\\s+à|obligent\\s+à|obliger\\s+(?:une|la|les|toutes\\s+les)\\s+cibles?\\s+à|doit|doivent|devrait|au\\s+lieu\\s+de)\\s+)(?:[Mm]arque[rz]|[Cc]oche[rz]|[Mm]ark)\\s+${AMOUNT}(?:\\s+(?:or\\s+more|ou\\s+plus))?\\s*(?:Stress)`,
+    'i',
+  ),
+  perRest: /(?:une\s+fois\s+par\s+(?:(?:long\s+)?repos|repos\s+(?:longs?|courts?)|session)|once\s+per\s+(?:(?:long\s+)?rest|session))/i,
   perLong: /(?:une\s+fois\s+par\s+(?:long\s+repos|repos\s+long)|once\s+per\s+long\s+rest)/i,
   dice: /\b(?:(\d+)\s*)?[dD](4|6|8|10|12|20)(?:\s*\+\s*(\d+))?/g,
 };

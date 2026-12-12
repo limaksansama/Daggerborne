@@ -8,7 +8,7 @@
    - Bannière de résultat interactive : statut, gain d'Espoir, enchaînement dégâts. */
 
 import { $, el, esc, getState, setState, saveChar, getChar } from './core.js';
-import { calcDamageSpec } from './rules.js';
+import { calcDamageSpec, computeEquipmentModifiers, resolveWeaponCombatStats, calcCompanionStats } from './rules.js';
 
 import { t } from './i18n.js';
 let diceBox = null;
@@ -160,7 +160,8 @@ async function rollDuality({ mod = 0, label = '', charId = null, weaponUid = nul
     const fullLabel = `${label || t('d3dDuality')}${advVal ? ` · ▲ ${t('d3dAdv')} +${advVal}` : ''}${disVal ? ` · ▼ ${t('d3dDisadv')} −${disVal}` : ''}`;
     const c = charId ? getChar(charId) : null;
     if (c) {
-      const effHopeMax = Math.max(0, (c.hope.max || 6) - (c.scars || 0));
+      const compStats = calcCompanionStats(c);
+      const effHopeMax = Math.max(0, (c.hope.max || 6) + (compStats?.hopeBonus || 0) - (c.scars || 0));
       if (result === 'hope' || result === 'crit') c.hope.current = Math.min(effHopeMax, c.hope.current + 1);
       if (result === 'crit' && c.stress.current > 0) {
         c.stress.current = Math.max(0, c.stress.current - 1);
@@ -333,26 +334,29 @@ export async function rollDamage(charId, weaponUid, { crit = false } = {}) {
   if (!c) return null;
   const w = c.weapons?.find(x => x.uid === weaponUid) || c.weapons?.find(x => x.primary);
   if (!w) return null;
+  const equipMods = computeEquipmentModifiers(c);
+  const wStats = resolveWeaponCombatStats(c, w, { equipMods });
   return rollCustomDamage({
     qty: c.proficiency,
     dice: w.dice || 'd6',
-    bonus: w.dmgBonus || 0,
+    bonus: wStats.totalDmgBonus,
     label: t('d3dDamageLabel', { name: w.name }),
     crit,
   });
 }
 
-/* ---------- jet d'attaque d'arme : Dualité + Trait de l'arme ---------- */
+/* ---------- jet d'attaque d'arme : Dualité + Trait de l'arme + bonus équipement ---------- */
 export async function rollAttack(charId, weaponUid, opts = {}) {
   const c = getChar(charId);
   if (!c) return null;
   const w = c.weapons?.find(x => x.uid === weaponUid);
   if (!w) return null;
-  const baseMod = c.traits[w.trait] || 0;
+  const equipMods = computeEquipmentModifiers(c);
+  const wStats = resolveWeaponCombatStats(c, w, { equipMods });
   const extraMod = parseInt(opts.extraMod, 10) || 0;
   const extraTxt = opts.extraLabel ? ` + ${opts.extraLabel}` : '';
   return rollDuality({
-    mod: baseMod + extraMod,
+    mod: wStats.totalAtkMod + extraMod,
     label: `${w.name} · ${w.trait ? (await traitLabel(w.trait)) : ''}${extraTxt}`.trim(),
     charId, weaponUid,
     advantage: !!opts.advantage,

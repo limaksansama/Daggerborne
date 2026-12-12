@@ -4,7 +4,13 @@
    Thème sombre conservé, mobile = onglets Combat / Stats / Équipement / Plus. */
 import { $, $$, el, esc, go, T, data, toast, confirmModal, getChar, saveChar, getState, setState, uid, exportJsonFile, importCharacterFromText, MAX_CHAR_IMPORT_BYTES } from '../core.js';
 import { rollDuality, rollDice, rollAttack, rollDamage, rollCustomDamage, isRolling } from '../dice3d.js';
-import { computeDamageApplication, calcDamageSpec, tierOf, nextDieStep, armorThresholdBonus, equipmentPenalty } from '../rules.js';
+import {
+  computeDamageApplication, calcDamageSpec, tierOf, nextDieStep,
+  armorBonusForChar, calcThresholdsDetail, calcArmorScore, hasAncestryAbility, unlockedSubclassFeatures,
+  isPermanentVaultCard, isUnarmored, hasBareBonesActive,
+  computeEquipmentModifiers, resolveWeaponCombatStats, calcMaxLoadout,
+  calcCompanionStats, COMPANION_UPGRADES, resolveBeastform, hasSpellcast,
+} from '../rules.js';
 import { openLevelUp } from './levelup.js';
 import { migrate } from '../character-migrate.js';
 
@@ -40,28 +46,23 @@ const fmtBonus = (b) => {
    + bonus automatique de la feature d'armure (Enchantée, Éclatante, Harmonisée, Renforcée).
    ctx fournit les dépendances dynamiques : trait d'Incantation, palier, emplacements. */
 function armorBonus(c, ctx) {
-  const sub = ctx?.subclasses?.find(s => s.id === c.subclassId);
-  const scTrait = sub?.spellcastTrait || null;
-  const spellcastValue = scTrait ? (c.traits[scTrait] || 0) : 0;
-  const armMax = Math.max(0, Math.min(12, c.armorCard.baseScore || 0));
-  return armorThresholdBonus({
-    feature: c.armorCard.feature || '',
-    spellcastValue,
-    tier: tierOf(c.level),
-    armorMax: armMax,
-    armorUsed: c.armorSlots.used || 0,
+  return armorBonusForChar(c, {
+    subclasses: ctx?.subclasses,
+    effTrait: ctx?.effTrait,
+    weapons: ctx?.weapons,
+    armors: ctx?.armors,
+    equipMods: ctx?.equipMods,
   });
 }
 
 function thresholds(c, ctx) {
-  const ab = armorBonus(c, ctx);
-  const b = (c.thresholds.bonus || 0) + ab.bonus;
-  return {
-    major: (c.armorCard.baseMajor || 0) + c.level + b,
-    severe: (c.armorCard.baseSevere || 0) + c.level + b,
-    autoBonus: ab.bonus,
-    autoParts: ab.parts,
-  };
+  return calcThresholdsDetail(c, {
+    subclasses: ctx?.subclasses,
+    effTrait: ctx?.effTrait,
+    weapons: ctx?.weapons,
+    armors: ctx?.armors,
+    equipMods: ctx?.equipMods,
+  });
 }
 const signed = (n) => (n >= 0 ? `+${n}` : `${n}`);
 const syncMaxes = (c) => {
@@ -70,37 +71,6 @@ const syncMaxes = (c) => {
   c.stress.max = c.stress.active + c.stress.unlocked;
   c.stress.current = Math.max(0, Math.min(c.stress.current, c.stress.max));
 };
-
-function resolveBeastform(bfMeta, savedBf, beastforms, traits) {
-  if (!bfMeta) return null;
-  if (bfMeta.trait !== 'variable' && bfMeta.dmgDice !== 'variable') return bfMeta;
-  const baseBf = savedBf?.baseId
-    ? beastforms.find(b => b.id === savedBf.baseId && b.trait !== 'variable')
-    : null;
-  if (baseBf) {
-    return {
-      ...bfMeta,
-      fr: `${bfMeta.fr} (${baseBf.fr})`,
-      examples: baseBf.examples || bfMeta.examples,
-      trait: baseBf.trait,
-      traitBonus: (baseBf.traitBonus || 0) + (bfMeta.traitBonus || 0),
-      evasionBonus: (baseBf.evasionBonus || 0) + (bfMeta.evasionBonus || 0),
-      range: baseBf.range || bfMeta.range || 'Mêlée',
-      dmgDice: bfMeta.tier >= 4 ? nextDieStep(baseBf.dmgDice) : (baseBf.dmgDice || 'd6'),
-      dmgBonus: (baseBf.dmgBonus || 0) + (bfMeta.dmgBonus || 0),
-      dmgType: baseBf.dmgType || bfMeta.dmgType || 'phy',
-      advantages: baseBf.advantages || bfMeta.advantages || [],
-      features: [...(bfMeta.features || []), ...(baseBf.features || [])],
-      baseId: baseBf.id,
-    };
-  }
-  const bestTrait = TRAIT_KEYS.reduce((best, k) => ((traits?.[k] || 0) > (traits?.[best] || 0) ? k : best), 'agility');
-  return {
-    ...bfMeta,
-    trait: bestTrait,
-    dmgDice: bfMeta.tier >= 4 ? 'd10' : 'd8',
-  };
-}
 
 /* ============================ RENDER ============================ */
 export async function render(main, params) {
@@ -112,25 +82,25 @@ export async function render(main, params) {
   const focusKey = active?.dataset?.f || active?.dataset?.ef || active?.dataset?.wf || active?.dataset?.af || null;
   const focusSel = focusKey ? `[data-f="${focusKey}"],[data-ef="${focusKey}"],[data-wf="${focusKey}"],[data-af="${focusKey}"]` : null;
   const scrollY = window.scrollY;
-  const [classes, subclasses, weapons, armors, cards, domains, generalItems, transformations, beastforms, ancestries, communities, classesFr, classesEn, subclassesFr, subclassesEn, ancestriesFr, ancestriesEn, generalItemsFr] = await Promise.all([
-    data('classes'), data('subclasses'), data('weapons'), data('armors'), data('domainCards'), data('domains'), data('generalItems'), data('transformations'), data('beastforms'), data('ancestries'), data('communities'), data('classes', 'fr'), data('classes', 'en'), data('subclasses', 'fr'), data('subclasses', 'en'), data('ancestries', 'fr'), data('ancestries', 'en'), data('generalItems', 'fr'),
+  const [classes, subclasses, weapons, armors, cards, domains, generalItems, transformations, beastforms, ancestries, communities, classesFr, classesEn, subclassesFr, subclassesEn, ancestriesFr, ancestriesEn, generalItemsFr, transformationsFr] = await Promise.all([
+    data('classes'), data('subclasses'), data('weapons'), data('armors'), data('domainCards'), data('domains'), data('generalItems'), data('transformations'), data('beastforms'), data('ancestries'), data('communities'), data('classes', 'fr'), data('classes', 'en'), data('subclasses', 'fr'), data('subclasses', 'en'), data('ancestries', 'fr'), data('ancestries', 'en'), data('generalItems', 'fr'), data('transformations', 'fr'),
   ]);
-  migrate(c, weapons, armors, subclasses, classes, generalItems, ancestries, communities, classesFr, classesEn, subclassesFr, subclassesEn, ancestriesFr, ancestriesEn, generalItemsFr);
+  migrate(c, weapons, armors, subclasses, classes, generalItems, ancestries, communities, classesFr, classesEn, subclassesFr, subclassesEn, ancestriesFr, ancestriesEn, generalItemsFr, transformations, transformationsFr);
   const cl = classes.find(x => x.id === c.classId);
   const sub = subclasses.find(x => x.id === c.subclassId);
   const bfMeta = c.beastform?.id ? beastforms.find(b => b.id === c.beastform.id) : null;
   const activeBf = resolveBeastform(bfMeta, c.beastform, beastforms, c.traits);
   const traitBonusOf = (k) => (activeBf && activeBf.trait === k ? (activeBf.traitBonus || 0) : 0);
-  /* Malus passifs de l'équipement porté (Lourde, Très lourde, Encombrante, Massive…) */
-  const gearPenalty = equipmentPenalty([
-    c.armorCard?.feature,
-    ...(c.weapons || []).filter(w => (w.state || 'active') === 'active').map(w => w.feature),
-  ]);
-  const effTrait = (k) => (c.traits[k] || 0) + traitBonusOf(k) + (gearPenalty[k] || 0);
-  const effEvasion = Math.max(0, (c.evasion || 0) + (activeBf?.evasionBonus || 0) + (gearPenalty.evasion || 0));
-  const armMax = Math.max(0, Math.min(12, c.armorCard.baseScore || 0));
-  const effHopeMax = Math.max(0, 6 - (c.scars || 0));
-  const thr = thresholds(c, { subclasses });
+  /* Modificateurs passifs structurés de l'équipement porté (armure + armes) */
+  const equipMods = computeEquipmentModifiers(c, { weapons, armors });
+  const effTrait = (k) => (c.traits[k] || 0) + traitBonusOf(k) + (equipMods.traits?.[k] || 0);
+  const effEvasion = Math.max(0, (c.evasion || 0) + (activeBf?.evasionBonus || 0) + (equipMods.evasion || 0));
+  const armMax = calcArmorScore(c, { weapons, armors, equipMods, effTrait });
+  const compStats = calcCompanionStats(c);
+  const totalHopePips = 6 + (compStats?.hopeBonus || 0);
+  const effHopeMax = Math.max(0, totalHopePips - (c.scars || 0));
+  const bareBonesActive = isUnarmored(c) && hasBareBonesActive(c);
+  const thr = thresholds(c, { subclasses, effTrait, weapons, armors, equipMods });
   const gt = c.goldTrack;
   const goldTotal = gt.handfuls + gt.bags * 10 + gt.chests * 100;
 
@@ -206,15 +176,15 @@ export async function render(main, params) {
     <!-- ===== BANDE DÉFENSES : Évasion · Armure + 12 cases · 6 TRAITS ===== -->
     <div class="dh-defstrip">
       <div class="dh-shield-block">
-        <div class="dh-shield eva" title="Difficulté de base pour vous toucher · base ${c.evasion}${activeBf?.evasionBonus ? ` + ${activeBf.evasionBonus} Forme bestiale` : ''}${gearPenalty.evasion ? ` ${gearPenalty.evasion} équipement (${gearPenalty.parts.join(' · ')})` : ''}">
+        <div class="dh-shield eva" title="Difficulté de base pour vous toucher · base ${c.evasion}${activeBf?.evasionBonus ? ` + ${activeBf.evasionBonus} Forme bestiale` : ''}${equipMods.evasion ? ` ${signed(equipMods.evasion)} équipement (${equipMods.parts.join(' · ')})` : ''}">
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon points="1,1 99,1 99,72 50,99 1,72"/></svg>
           <span class="dh-sh-lbl">Évasion</span>
           <input type="number" class="dh-sh-val" data-f="evasion" value="${effEvasion}" min="0" max="30">
         </div>
-        <div class="dh-shield arm" title="Valeur d'armure + emplacements">
+        <div class="dh-shield arm" title="Valeur d'armure + emplacements${bareBonesActive ? ` · ${t('sheetBareBonesBadge')}` : ''}">
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon points="1,1 99,1 99,72 50,99 1,72"/></svg>
           <span class="dh-sh-lbl">${t('createArmor')}</span>
-          <input type="number" class="dh-sh-val" data-f="armorScore" value="${c.armorCard.baseScore}" min="0" max="12">
+          <input type="number" class="dh-sh-val" data-f="armorScore" value="${armMax}" min="0" max="12">
         </div>
         <div class="dh-aspots" title="Emplacements d'armure actifs (${armMax}/12) — cliquez pour marquer les dégâts absorbés">
           ${Array.from({ length: 12 }, (_, i) => {
@@ -226,8 +196,9 @@ export async function render(main, params) {
       <div class="dh-traitrow">
         ${TRAIT_KEYS.map(k => {
           const bfB = traitBonusOf(k);
+          const eqB = equipMods.traits?.[k] || 0;
           return `
-        <button class="dh-trait ${c.traitMarks?.includes(k) ? 'marked' : ''}" data-troll="${k}" title="Jet de ${T.traits[k]} — Dés de Dualité (2d12)${bfB ? ` (inclut +${bfB} Forme bestiale)` : ''}${gearPenalty[k] ? ` (${gearPenalty[k]} équipement)` : ''}${c.traitMarks?.includes(k) ? ' · trait coché (amélioré ce palier)' : ''}">
+        <button class="dh-trait ${c.traitMarks?.includes(k) ? 'marked' : ''}" data-troll="${k}" title="Jet de ${T.traits[k]} — Dés de Dualité (2d12)${bfB ? ` (inclut +${bfB} Forme bestiale)` : ''}${eqB ? ` (${signed(eqB)} équipement)` : ''}${c.traitMarks?.includes(k) ? ' · trait amélioré ce palier' : ''}">
           <span class="dh-tr-head"><span class="dh-tr-name">${T.traits[k]}${bfB ? ` <em style="color:#9fe0b0">+${bfB}</em>` : ''}</span><span class="dh-tr-mark ${c.traitMarks?.includes(k) ? 'on' : ''}" title="${c.traitMarks?.includes(k) ? 'Trait amélioré ce palier' : 'Améliorable à la prochaine montée de niveau'}">${c.traitMarks?.includes(k) ? '✓' : '·'}</span></span>
           <span class="dh-tr-body">${signed(effTrait(k))}</span>
           <span class="dh-tr-verbs">${T.traitVerbs[k].split(' · ').join('<br>')}</span>
@@ -252,7 +223,7 @@ export async function render(main, params) {
             <button class="dh-thrval" data-thr="2" title="Modifier les seuils">${thr.severe}</button>
             <div class="dh-thrbar severe"><span>${t('sheetSevereDmg')}</span><em>Cochez 3 PV</em></div>
           </div>
-          <p class="dh-help">Seuils = base d'armure ${c.armorCard.baseMajor}/${c.armorCard.baseSevere} + Niveau ${c.level}${c.thresholds.bonus ? ` ${signed(c.thresholds.bonus)} (aptitudes)` : ''}${thr.autoBonus ? ` ${signed(thr.autoBonus)} (${thr.autoParts.join(' + ')})` : ''}. Comparez les dégâts reçus aux seuils.</p>
+          <p class="dh-help">Seuils = ${bareBonesActive ? `${t('sheetBareBonesBadge')} ` : "base d'armure "}${thr.baseMajor}/${thr.baseSevere} + Niveau ${c.level}${c.thresholds.bonus ? ` ${signed(c.thresholds.bonus)} (aptitudes)` : ''}${thr.autoBonus ? ` ${signed(thr.autoBonus)} (${thr.autoParts.join(' + ')})` : ''}. Comparez les dégâts reçus aux seuils.</p>
 
           <div class="dh-gauge">
             <div class="dh-g-head"><span class="dh-g-lbl">PV</span>
@@ -314,7 +285,7 @@ export async function render(main, params) {
             </span>
           </div>
           <div class="dh-hopetrack" title="Espoir — cliquez un losange">
-            ${Array.from({ length: 6 }, (_, i) => {
+            ${Array.from({ length: totalHopePips }, (_, i) => {
               const scarred = i >= effHopeMax;
               const on = i < c.hope.current && !scarred;
               return `<button class="dh-diamond ${on ? 'on' : ''}${scarred ? ' scarred' : ''}" data-hoped="${i}" ${scarred ? 'aria-disabled="true" title="Emplacement condamné par une cicatrice"' : ''}></button>`;
@@ -408,31 +379,33 @@ export async function render(main, params) {
             </div>`;
             })() : ''}
             ${(c.weapons.filter(w => w.primary || w.secondary).length ? c.weapons.filter(w => w.primary || w.secondary) : c.weapons.filter(w => w.state === 'active')).map(w => {
-              const mod = effTrait(w.trait);
-              const spec = calcDamageSpec(c.proficiency, w.dice, w.dmgBonus, { crit: ui.atkCrit });
+              const wStats = resolveWeaponCombatStats(c, w, { weapons, armors, equipMods, effTrait, activeBf });
+              const mod = wStats.totalAtkMod;
+              const spec = calcDamageSpec(c.proficiency, w.dice, wStats.totalDmgBonus, { crit: ui.atkCrit });
               const dmgLabel = ui.atkCrit ? `💥 ${spec.critMax}+${spec.normalNotation}` : spec.normalNotation;
               return `<div class="dha-row">
                 <span class="dha-icon" title="${w.dmgType === 'mag' ? 'Magique' : 'Physique'}">${w.dmgType === 'mag' ? '✦' : '⚔'}</span>
                 <span class="dha-name">
                   <b>${esc(w.name || 'Arme')}</b>
                   <small>${T.traits[w.trait] || ''} · ${w.hands === 'two' ? t('sheet2Hands') : t('sheet1Hand')} · ${esc(L(w.range || ''))}</small>
+                  ${wStats.pompousBlocked ? `<small style="color:#ffb4b4;display:block">${t('sheetPompousBlocked')}</small>` : ''}
                 </span>
                 <span class="dha-range">${esc(L(w.range || '—'))}</span>
-                <button class="dha-btn atk" data-dha-atk="${esc(w.uid)}" title="Jet de Dualité + ${esc(T.traits[w.trait] || '')}">${mod >= 0 ? '+' + mod : mod}</button>
+                <button class="dha-btn atk" data-dha-atk="${esc(w.uid)}" title="Jet de Dualité + ${esc(T.traits[w.trait] || '')}${wStats.atkBonus ? ` (${signed(wStats.atkBonus)} arme)` : ''}">${signed(mod)}</button>
                 <button class="dha-btn dmg" data-dha-dmg="${esc(w.uid)}" title="${ui.atkCrit ? `Dégâts critiques : ${spec.critMax} + ${spec.normalNotation}` : `Dégâts : ${spec.qty} × ${esc(w.dice)}${spec.flatBonus ? ' ' + fmtBonus(spec.flatBonus) : ''}`}">${esc(dmgLabel)}</button>
               </div>`;
             }).join('') || (!activeBf ? '<div class="dh-help">' + t('sheetEquipHint') + '</div>' : '')}
-            ${c.companion ? (() => {
-              const compSpec = calcDamageSpec(c.proficiency, c.companion.dice || 'd6', 0, { crit: ui.atkCrit });
+            ${c.companion && compStats ? (() => {
+              const compSpec = calcDamageSpec(compStats.diceCount, compStats.dice, compStats.dmgBonus, { crit: ui.atkCrit });
               const compLabel = ui.atkCrit ? `💥 ${compSpec.critMax}+${compSpec.normalNotation}` : compSpec.normalNotation;
               return `
             <div class="dha-row">
               <span class="dha-icon" title="${t('sheetCompanion')}">🐺</span>
               <span class="dha-name">
                 <b>${esc(c.companion.name || 'Compagnon')}</b>
-                <small>${esc(c.companion.attackName || t('sheetAttack'))} · ${esc(L(c.companion.range || 'Mêlée'))} · Éva ${esc(c.companion.evasion || 10)}</small>
+                <small>${esc(c.companion.attackName || t('sheetAttack'))} · ${esc(L(compStats.range))} · Éva ${esc(compStats.evasion)}</small>
               </span>
-              <span class="dha-range">${esc(L(c.companion.range || 'Mêlée'))}</span>
+              <span class="dha-range">${esc(L(compStats.range))}</span>
               <button class="dha-btn atk" data-comp-atk title="Jet d'attaque du compagnon (Instinct)">${signed(effTrait('instinct'))}</button>
               <button class="dha-btn dmg" data-comp-dmg title="${ui.atkCrit ? `Dégâts critiques : ${compSpec.critMax} + ${compSpec.normalNotation}` : 'Dégâts du compagnon'}">${esc(compLabel)}</button>
             </div>`;
@@ -447,7 +420,7 @@ export async function render(main, params) {
             <span class="dh-g-nums">×${c.proficiency} dé${c.proficiency > 1 ? 's' : ''}</span>
           </div>
           <div id="dh-wlist">
-            ${c.weapons.map((w, i) => weaponCardHTML(w, i, c)).join('')}
+            ${c.weapons.map((w, i) => weaponCardHTML(w, i, c, { weapons, armors, equipMods, effTrait, activeBf })).join('')}
             ${c.weapons.length < 4 ? `<button class="dh-wadd" data-wadd>＋ Ajouter une arme</button>` : ''}
           </div>
         </section>
@@ -576,12 +549,12 @@ export async function render(main, params) {
   </div>`;
 
   const body = $('#stab-body', main);
-  if (ui.more === 'cards') await tabCards(body, c, { cards, domains, main, params });
-  else if (ui.more === 'features') tabFeatures(body, c, { cl, sub, classes, transformations, beastforms, main, params });
+  if (ui.more === 'cards') await tabCards(body, c, { cards, domains, armors, weapons, equipMods, main, params });
+  else if (ui.more === 'features') tabFeatures(body, c, { cl, sub, classes, subclasses, transformations, beastforms, compStats, main, params });
   else if (ui.more === 'background') tabBackground(body, c, { main });
   else if (ui.more === 'journal') tabJournal(body, c, { main });
 
-  bindAll(main, c, { main, params, weapons, armors, generalItems, thr, activeBf, traitBonusOf, effTrait, effEvasion, gearPenalty, armMax, effHopeMax, subclasses });
+  bindAll(main, c, { main, params, weapons, armors, generalItems, thr, activeBf, traitBonusOf, effTrait, effEvasion, equipMods, compStats, armMax, effHopeMax, subclasses, transformations, transformationsFr });
 
   /* B15 : restitue le focus et le scroll après re-render */
   if (focusSel) {
@@ -594,11 +567,11 @@ export async function render(main, params) {
 }
 
 /* ============ carte d'arme ============ */
-function weaponCardHTML(w, i, c) {
+function weaponCardHTML(w, i, c, ctx = {}) {
   /* règles P/S : mutuellement exclusives sur une même arme ;
      si l'arme principale équipée est à 2 mains, aucune arme secondaire possible */
   const twoHandedPrimary = c.weapons.some((x, j) => j !== i && x.primary && x.hands === 'two' && x.state === 'active');
-  const otherIsSecondary = c.weapons.some((x, j) => j !== i && x.secondary);
+  const wStats = resolveWeaponCombatStats(c, w, ctx);
   return `
   <div class="dh-wcard ${w.state === 'inventory' ? 'inv' : ''}">
     <div class="dh-wtop">
@@ -635,11 +608,12 @@ function weaponCardHTML(w, i, c) {
           <option value="mag" ${w.dmgType === 'mag' ? 'selected' : ''}>${t('sheetMagic')}</option>
         </select></label>
       ${(() => {
-        const wSpec = calcDamageSpec(c.proficiency, w.dice, w.dmgBonus, { crit: ui.atkCrit });
+        const wSpec = calcDamageSpec(c.proficiency, w.dice, wStats.totalDmgBonus, { crit: ui.atkCrit });
         return `<button class="btn small dh-wdmg" data-wroll="${i}" title="${ui.atkCrit ? esc(t('sheetCritDmgTitle', { formula: `${wSpec.critMax} + ${wSpec.normalNotation}` })) : esc(t('sheetRollDmgTitle', { formula: `${wSpec.qty} × ${w.dice}${wSpec.flatBonus ? ' ' + fmtBonus(wSpec.flatBonus) : ''}` }))}">${ui.atkCrit ? `💥 ${wSpec.critMax}+${wSpec.normalNotation}` : `🎲 ${wSpec.normalNotation}`}</button>`;
       })()}
     </div>
     <label class="dh-fl"><span>${t('sheetFeature')}</span><input data-wf="${i}:feature" value="${esc(w.feature)}" placeholder="${t('sheetFeatureWeapon')}"></label>
+    ${wStats.pompousBlocked ? `<div class="dh-help" style="color:#ffb4b4;margin:.3rem 0 0">${t('sheetPompousBlocked')}</div>` : ''}
   </div>`;
 }
 
@@ -703,8 +677,9 @@ function bindAll(root, c, ctx) {
   }
 
   /* --- niveau --- */
-  $('[data-lvl="-1"]', root)?.addEventListener('click', () => {
+  $('[data-lvl="-1"]', root)?.addEventListener('click', async () => {
     if (c.level <= 1) return;
+    if (!await confirmModal(t('sheetLevelDownConfirm', { from: c.level, to: c.level - 1 }), { danger: true })) return;
     c.level = Math.max(1, c.level - 1);
     refresh();
     toast(`Niveau ${c.level} (ajustement manuel) — seuils recalculés.`);
@@ -719,18 +694,30 @@ function bindAll(root, c, ctx) {
     const k = inp.dataset.f;
     if (k === 'evasion') {
       const bfB = ctx?.activeBf?.evasionBonus || 0;
-      const gearB = ctx?.gearPenalty?.evasion || 0;
+      const gearB = ctx?.equipMods?.evasion || 0;
       const parsed = parseInt(inp.value, 10);
       if (!Number.isFinite(parsed)) { inp.value = String(ctx?.effEvasion ?? c.evasion); return; }
       c.evasion = Math.max(0, Math.min(30, parsed - bfB - gearB));
     }
     else if (k === 'armorScore') {
-      c.armorCard.baseScore = Math.max(0, Math.min(12, parseInt(inp.value, 10) || 0));
+      const stoneskin = hasAncestryAbility(c, 'Stoneskin', 'Peau de pierre') ? 1 : 0;
+      const wArmor = ctx?.equipMods?.armorScore || 0;
+      const presArmor = ctx?.equipMods?.armorScorePresence ? Math.max(0, ctx?.effTrait?.('presence') || 0) : 0;
+      c.armorCard.baseScore = Math.max(0, Math.min(12, (parseInt(inp.value, 10) || 0) - stoneskin - wArmor - presArmor));
       refresh();
       return;
     }
     else if (k === 'transformation') {
-      c.transformation = inp.value;
+      const raw = inp.value.trim();
+      const rawL = raw.toLowerCase();
+      const trDef = rawL ? ((ctx?.transformations || []).find(tr =>
+        tr.fr.toLowerCase() === rawL || tr.en.toLowerCase() === rawL || tr.id.toLowerCase() === rawL
+      ) || (() => {
+        const frM = (ctx?.transformationsFr || []).find(tr => tr.fr.toLowerCase() === rawL || tr.en.toLowerCase() === rawL);
+        return frM ? (ctx?.transformations || []).find(tr => tr.id === frM.id) : null;
+      })()) : null;
+      c.transformationId = trDef ? trDef.id : '';
+      c.transformation = trDef ? trDef.fr : inp.value;
       refresh();
       return;
     }
@@ -798,7 +785,7 @@ function bindAll(root, c, ctx) {
   });
 
   /* --- dégâts & mouvement de mort & états --- */
-  $('#btn-take-dmg', root)?.addEventListener('click', () => openDamageModal(c, ctx.thr, ctx.activeBf, () => render(main, params)));
+  $('#btn-take-dmg', root)?.addEventListener('click', () => openDamageModal(c, ctx.thr, ctx.activeBf, () => render(main, params), ctx.armMax));
   $('#btn-death-move', root)?.addEventListener('click', () => openDeathMoveModal(c, () => render(main, params)));
   $$('[data-cond]', root).forEach(b => b.addEventListener('click', () => {
     const cond = b.dataset.cond;
@@ -820,8 +807,9 @@ function bindAll(root, c, ctx) {
   }));
   $$('[data-scar]', root).forEach(b => b.addEventListener('click', () => {
     const d = +b.dataset.scar;
-    c.scars = Math.max(0, Math.min(6, (c.scars || 0) + d));
-    c.hope.current = Math.min(c.hope.current, Math.max(0, 6 - c.scars));
+    const totalPips = 6 + (ctx?.compStats?.hopeBonus || 0);
+    c.scars = Math.max(0, Math.min(totalPips, (c.scars || 0) + d));
+    c.hope.current = Math.min(c.hope.current, Math.max(0, totalPips - c.scars));
     refresh();
   }));
 
@@ -843,9 +831,9 @@ function bindAll(root, c, ctx) {
     const i = +idx;
     const cur = c.goldTrack[g];
     c.goldTrack[g] = (i + 1 === cur) ? i : i + 1; // re-clic sur la dernière remplie la vide
-    /* remplissage complet d'un palier → conversion immédiate vers le palier supérieur */
-    if (g === 'handfuls' && c.goldTrack.handfuls >= 10) { c.goldTrack.handfuls -= 10; c.goldTrack.bags = Math.min(10, c.goldTrack.bags + 1); toast('10 poignées → 1 sac.'); }
-    if (g === 'bags' && c.goldTrack.bags >= 10) { c.goldTrack.bags -= 10; c.goldTrack.chests = Math.min(1, c.goldTrack.chests + 1); toast('10 sacs → 1 coffre.'); }
+    /* remplissage complet d'un palier → conversion immédiate vers le palier supérieur (sans dépasser le plafond) */
+    if (g === 'handfuls' && c.goldTrack.handfuls >= 10 && c.goldTrack.bags < 10) { c.goldTrack.handfuls -= 10; c.goldTrack.bags++; toast('10 poignées → 1 sac.'); }
+    if (g === 'bags' && c.goldTrack.bags >= 10 && c.goldTrack.chests < 1) { c.goldTrack.bags -= 10; c.goldTrack.chests++; toast('10 sacs → 1 coffre.'); }
     refresh();
   }));
   /* --- or : boutons ± (report auto dès 10 unités, emprunt au palier inférieur) --- */
@@ -888,7 +876,10 @@ function bindAll(root, c, ctx) {
     const w = c.weapons[+i];
     if (!w) return;
     w.state = st;
-    if (st === 'active' && w.primary && w.hands === 'two' && c.weapons.some((x, j) => j !== +i && x.secondary)) {
+    if (st === 'inventory') {
+      w.primary = false;
+      w.secondary = false;
+    } else if (st === 'active' && w.primary && w.hands === 'two' && c.weapons.some((x, j) => j !== +i && x.secondary)) {
       c.weapons.forEach((x, j) => { if (j !== +i) x.secondary = false; });
       toast('Arme à deux mains : l\'arme secondaire est rangée.');
     }
@@ -939,7 +930,9 @@ function bindAll(root, c, ctx) {
   }));
   $$('[data-wroll]', root).forEach(b => b.addEventListener('click', () => {
     const w = c.weapons[+b.dataset.wroll];
-    if (w) rollDamage(c.id, w.uid, { crit: ui.atkCrit });
+    if (!w) return;
+    if (resolveWeaponCombatStats(c, w, ctx).pompousBlocked) { toast(t('sheetPompousBlocked')); return; }
+    rollDamage(c.id, w.uid, { crit: ui.atkCrit });
   }));
 
   /* --- maîtrise --- */
@@ -994,15 +987,22 @@ function bindAll(root, c, ctx) {
     const def = ctx.armors.find(a => a.id === b.dataset.invEqArmor);
     if (!def) return;
     if (c.armorCard?.compendiumId === def.id) {
-      /* Ranger : revient à l'armure de base sans compendium */
-      c.armorCard.compendiumId = null;
-      toast('Armure rangée — valeurs manuelles conservées.');
+      /* Ranger : revient à l'état sans armure */
+      c.armorCard = {
+        compendiumId: null, name: '',
+        baseScore: 0, baseMajor: 0, baseSevere: 0,
+        feature: '',
+      };
+      c.armorId = null;
+      toast(t('sheetArmorStowed'));
     } else {
       c.armorCard = {
         compendiumId: def.id, name: def.fr,
         baseScore: def.armorScore, baseMajor: def.major, baseSevere: def.severe,
         feature: def.desc || '',
+        ...(def.modifiers ? { modifiers: def.modifiers } : {}),
       };
+      c.armorId = def.id;
       toast(`« ${def.fr} » équipée — Score ${def.armorScore}, seuils ${def.major}/${def.severe}.`);
     }
     refresh();
@@ -1025,6 +1025,7 @@ function bindAll(root, c, ctx) {
     const w = {
       uid: uid(), compendiumId: def.id, name: def.fr, trait: def.trait, range: def.range,
       dice: def.dice, dmgBonus: def.dmgBonus || 0, dmgType: def.dmgType, feature: def.desc || '',
+      ...(def.modifiers ? { modifiers: def.modifiers } : {}),
       hands: def.burden === 'twoHanded' ? 'two' : 'one',
       state: 'active', primary: false, secondary: false,
     };
@@ -1101,6 +1102,7 @@ function bindAll(root, c, ctx) {
   });
   $('[data-comp-atk]', root)?.addEventListener('click', () => {
     if (!c.companion) return;
+    const cs = ctx.compStats || calcCompanionStats(c);
     rollDuality({
       mod: ctx.effTrait('instinct'),
       label: `${c.companion.name || 'Compagnon'} · ${c.companion.attackName || 'Attaque'}`,
@@ -1108,34 +1110,44 @@ function bindAll(root, c, ctx) {
       advantage: ui.atkAdv,
       disadvantage: ui.atkDis,
       customDamage: {
-        qty: Math.max(1, Math.min(6, c.proficiency)),
-        dice: c.companion.dice || 'd6',
-        bonus: 0,
+        qty: cs.diceCount,
+        dice: cs.dice,
+        bonus: cs.dmgBonus,
         label: `Dégâts — ${c.companion.name || 'Compagnon'}`,
       },
     });
   });
   $('[data-comp-dmg]', root)?.addEventListener('click', () => {
     if (!c.companion) return;
+    const cs = ctx.compStats || calcCompanionStats(c);
     rollCustomDamage({
-      qty: Math.max(1, Math.min(6, c.proficiency)),
-      dice: c.companion.dice || 'd6',
-      bonus: 0,
+      qty: cs.diceCount,
+      dice: cs.dice,
+      bonus: cs.dmgBonus,
       label: `Dégâts — ${c.companion.name || 'Compagnon'}`,
       crit: ui.atkCrit,
     });
   });
   $$('[data-dha-atk]', root).forEach(b => b.addEventListener('click', () => {
     const w = c.weapons?.find(x => x.uid === b.dataset.dhaAtk);
-    const extraMod = w ? ctx.traitBonusOf(w.trait) : 0;
+    if (w && resolveWeaponCombatStats(c, w, ctx).pompousBlocked) {
+      toast(t('sheetPompousBlocked'));
+      return;
+    }
+    const bfBonus = w ? ctx.traitBonusOf(w.trait) : 0;
     rollAttack(c.id, b.dataset.dhaAtk, {
       advantage: ui.atkAdv,
       disadvantage: ui.atkDis,
-      extraMod,
-      extraLabel: extraMod && ctx.activeBf ? ctx.activeBf.fr : '',
+      extraMod: bfBonus,
+      extraLabel: bfBonus && ctx.activeBf ? ctx.activeBf.fr : '',
     });
   }));
   $$('[data-dha-dmg]', root).forEach(b => b.addEventListener('click', () => {
+    const w = c.weapons?.find(x => x.uid === b.dataset.dhaDmg);
+    if (w && resolveWeaponCombatStats(c, w, ctx).pompousBlocked) {
+      toast(t('sheetPompousBlocked'));
+      return;
+    }
     rollDamage(c.id, b.dataset.dhaDmg, { crit: ui.atkCrit });
   }));
 
@@ -1201,7 +1213,7 @@ function bindAll(root, c, ctx) {
     e.target.value = '';
     if (!f) return;
     if (f.size > MAX_CHAR_IMPORT_BYTES) {
-      toast('Fichier trop volumineux (max 2 Mo).');
+      toast(t('fileTooLarge'));
       return;
     }
     const rd = new FileReader();
@@ -1229,10 +1241,11 @@ function openRoller(c, preset = {}, ctx = null) {
   document.body.appendChild(back);
   back.addEventListener('click', (e) => { if (e.target === back) back.remove(); });
 
+  const compExpBonus = ctx?.compStats?.expBonus || 0;
   const expList = [
     ...c.experiences.map((e, i) => ({ i, e, companion: false, key: String(i) }))
       .filter(x => x.e.name && x.e.name.trim()),
-    ...((c.companion?.experiences || []).map((e, i) => ({ i, e, companion: true, key: `comp:${i}` }))
+    ...((c.companion?.experiences || []).map((e, i) => ({ i, e: { ...e, mod: (e.mod || 0) + compExpBonus }, companion: true, key: `comp:${i}` }))
       .filter(x => x.e.name && x.e.name.trim())),
   ];
   const traitVal = (k) => (ctx?.effTrait ? ctx.effTrait(k) : (c.traits[k] || 0));
@@ -1295,7 +1308,7 @@ function openRoller(c, preset = {}, ctx = null) {
     if (pickedExp) {
       const exp = pickedExp.companion ? c.companion?.experiences?.[pickedExp.i] : c.experiences[pickedExp.i];
       if (exp) {
-        mod += exp.mod;
+        mod += (exp.mod || 0) + (pickedExp.companion ? compExpBonus : 0);
         parts.push(`${pickedExp.companion ? '🐾' : '✦'} ${exp.name}`);
       }
     }
@@ -1315,14 +1328,14 @@ function openRoller(c, preset = {}, ctx = null) {
 }
 
 /* ============ MODAL : Calculateur de dégâts & Armure ============ */
-function openDamageModal(c, thr, activeBf, onDone) {
+function openDamageModal(c, thr, activeBf, onDone, armMaxOverride = null) {
   const back = el(`<div class="modal-back" role="dialog" aria-modal="true"></div>`);
   const sheet = el(`<div class="modal-sheet"></div>`);
   back.appendChild(sheet);
   document.body.appendChild(back);
   back.addEventListener('click', (e) => { if (e.target === back) back.remove(); });
 
-  const armMax = Math.max(0, Math.min(12, c.armorCard.baseScore || 0));
+  const armMax = armMaxOverride ?? calcArmorScore(c);
   const armAvail = Math.max(0, armMax - (c.armorSlots.used || 0));
   const massiveRule = !!getState().settings?.massiveDamageRule;
 
@@ -1380,7 +1393,7 @@ function openDamageModal(c, thr, activeBf, onDone) {
     saveChar(c);
     back.remove();
     toast(`−${res.hpMarked} PV (${res.finalLabel})${res.armorSpent ? ' · 1 emplacement d’armure coché' : ''}.`);
-    if (activeBf && res.base.level >= 2) {
+    if (activeBf && res.finalLevel >= 2) {
       toast('Forme bestiale Fragile : vérifiez si vous quittez la forme (dégâts Majeurs+).');
     }
     onDone();
@@ -1479,11 +1492,11 @@ function askRiskSplit(c, amount, onDone) {
   back.addEventListener('click', (e) => { if (e.target === back) back.remove(); });
 
   sheet.innerHTML = `
-    <h3>🎲 Tout risquer — répartir ${amount} points</h3>
-    <div class="ms-meta">Effacez un total de PV et/ou de Stress égal à la valeur du dé d'Espoir (${amount}).</div>
+    <h3>🎲 ${esc(t('sheetRiskSplitTitle', { n: amount }))}</h3>
+    <div class="ms-meta">${esc(t('sheetRiskSplitHint', { n: amount }))}</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:.6rem;margin:.8rem 0">
-      <div class="field" style="margin:0"><label>PV effacés</label><input type="number" id="risk-hp" value="${amount}" min="0" max="${amount}"></div>
-      <div class="field" style="margin:0"><label>Stress effacé</label><input type="number" id="risk-st" value="0" min="0" max="${amount}"></div>
+      <div class="field" style="margin:0"><label>${t('sheetHpCleared')}</label><input type="number" id="risk-hp" value="${amount}" min="0" max="${amount}"></div>
+      <div class="field" style="margin:0"><label>${t('sheetStressCleared')}</label><input type="number" id="risk-st" value="0" min="0" max="${amount}"></div>
     </div>
     <div class="panel" id="risk-preview" style="padding:.55rem;font-size:.85rem"></div>
     <div style="display:flex;gap:.5rem;justify-content:flex-end;margin-top:.8rem">
@@ -1525,37 +1538,56 @@ function openRestModal(c, mode, onDone) {
   const isLong = mode === 'long';
   const moves = isLong
     ? [
-        { id: 'heal', label: 'Soigner toutes ses blessures', desc: 'Restaure tous les PV au maximum.' },
-        { id: 'stress', label: 'Effacer tout son Stress', desc: 'Remet la jauge de Stress à 0.' },
-        { id: 'armor', label: 'Réparer toute son armure', desc: 'Libère tous les emplacements d’armure.' },
-        { id: 'prepare', label: 'Se préparer (+1 Espoir, ou +2 avec un allié)', desc: 'Gagne +1 Espoir (cochez « Avec un allié » pour +2).' },
-        { id: 'project', label: 'Avancer sur un projet long', desc: 'Progression narrative / horloge de projet.' },
+        { id: 'heal', label: t('restLongHeal'), desc: t('restLongHealDesc') },
+        { id: 'stress', label: t('restLongStress'), desc: t('restLongStressDesc') },
+        { id: 'armor', label: t('restLongArmor'), desc: t('restLongArmorDesc') },
+        { id: 'prepare', label: t('restLongPrepare'), desc: t('restLongPrepareDesc') },
+        { id: 'project', label: t('restLongProject'), desc: t('restLongProjectDesc') },
       ]
     : [
-        { id: 'heal', label: `Soigner ses blessures (1d4 + ${tier})`, desc: `Efface 1d4 + ${tier} (Palier ${tier}) PV marqués.` },
-        { id: 'stress', label: `Apaiser son Stress (1d4 + ${tier})`, desc: `Efface 1d4 + ${tier} (Palier ${tier}) Stress.` },
-        { id: 'armor', label: `Réparer son armure (1d4 + ${tier})`, desc: `Libère 1d4 + ${tier} emplacements d'armure.` },
-        { id: 'prepare', label: 'Se préparer (+1 Espoir, ou +2 avec un allié)', desc: 'Gagne +1 Espoir (ou +2 avec un allié).' },
+        { id: 'heal', label: t('restShortHeal', { tier }), desc: t('restShortHealDesc', { tier }) },
+        { id: 'stress', label: t('restShortStress', { tier }), desc: t('restShortStressDesc', { tier }) },
+        { id: 'armor', label: t('restShortArmor', { tier }), desc: t('restShortArmorDesc', { tier }) },
+        { id: 'prepare', label: t('restLongPrepare'), desc: t('restShortPrepareDesc') },
       ];
 
-  const picked = new Set(isLong ? ['heal', 'stress'] : ['stress', 'armor']);
+  const counts = Object.fromEntries(moves.map(m => [m.id, 0]));
+  if (isLong) { counts.heal = 1; counts.stress = 1; }
+  else { counts.stress = 1; counts.armor = 1; }
+  const totalPicked = () => Object.values(counts).reduce((a, b) => a + b, 0);
+  let pcCount = Math.max(1, Math.min(10, parseInt(getState().encounter?.pcCount, 10) || 4));
+
   sheet.innerHTML = `
-    <h3>${isLong ? '🌙 Repos long' : '⛺ Repos court'} — Temps mort (2 mouvements)</h3>
+    <h3>${isLong ? `🌙 ${t('restLongBtn')}` : `⛺ ${t('restShortBtn')}`} — ${t('restDowntimeTitle')}</h3>
     <div class="ms-meta">${isLong
-      ? 'Choisissez 2 mouvements de repos long. Les aptitudes 1×/repos et 1×/long repos sont réinitialisées.'
-      : `Choisissez jusqu'à 2 mouvements de repos court (Palier ${tier}). Repos courts depuis le dernier long : ${c.shortRestsSinceLong || 0}.`}</div>
-    ${!isLong && (c.shortRestsSinceLong || 0) >= 3 ? '<div class="panel" style="margin:.5rem 0;padding:.5rem;border-color:#d46868;color:#ffb4b4;font-size:.78rem">⚠ 3 repos courts consécutifs : un repos long est obligatoire avant de pouvoir reprendre un repos court (SRD 2.0).</div>' : ''}
-    <div style="display:flex;flex-direction:column;gap:.4rem;margin:.7rem 0" id="rest-moves">
+      ? esc(t('restLongIntro'))
+      : esc(t('restShortIntro', { tier, count: c.shortRestsSinceLong || 0 }))}</div>
+    ${!isLong && (c.shortRestsSinceLong || 0) >= 3 ? `<div class="panel" style="margin:.5rem 0;padding:.5rem;border-color:#d46868;color:#ffb4b4;font-size:.78rem">${esc(t('restThreeShortWarn'))}</div>` : ''}
+    <div style="font-size:.82rem;color:var(--text-dim);margin:.55rem 0 .2rem" id="rest-picked-lbl">${t('restMovesPicked', { n: totalPicked() })}</div>
+    <div style="display:flex;flex-direction:column;gap:.4rem;margin:.35rem 0 .7rem" id="rest-moves">
       ${moves.map(m => `
-      <label class="dhr-hopespend" style="align-items:flex-start;margin:0;padding:.4rem .5rem;border:1px solid var(--border);border-radius:8px;background:var(--panel-3)">
-        <input type="checkbox" data-rmove="${m.id}" ${picked.has(m.id) ? 'checked' : ''} style="margin-top:.15rem">
-        <span><b>${esc(m.label)}</b><br><small style="color:var(--text-faint)">${esc(m.desc)}</small></span>
-      </label>`).join('')}
+      <div class="dhr-hopespend" style="align-items:center;justify-content:space-between;gap:.6rem;margin:0;padding:.45rem .55rem;border:1px solid var(--border);border-radius:8px;background:var(--panel-3)">
+        <span style="flex:1"><b>${esc(m.label)}</b><br><small style="color:var(--text-faint)">${esc(m.desc)}</small></span>
+        <span class="ii-qty" style="flex-shrink:0">
+          <button type="button" class="qbtn" data-rmove-dec="${m.id}" ${counts[m.id] <= 0 ? 'disabled' : ''}>−</button>
+          <span class="qval" data-rmove-val="${m.id}">${counts[m.id]}</span>
+          <button type="button" class="qbtn" data-rmove-inc="${m.id}" ${totalPicked() >= 2 ? 'disabled' : ''}>+</button>
+        </span>
+      </div>`).join('')}
     </div>
     <label class="dhr-hopespend" style="margin:.4rem 0">
       <input type="checkbox" id="rest-ally">
-      Se préparer avec un allié (+2 Espoir au lieu de +1 si « Se préparer » choisi)
+      ${esc(t('restAllyLabel'))}
     </label>
+    ${isLong ? `
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:.6rem;margin:.5rem 0;padding:.45rem .6rem;border:1px solid var(--border);border-radius:8px;background:var(--panel-3)">
+      <span style="font-size:.82rem">${esc(t('restLongPcCount'))}</span>
+      <span class="ii-qty">
+        <button type="button" class="qbtn" id="rest-pc-dec" ${pcCount <= 1 ? 'disabled' : ''}>−</button>
+        <span class="qval" id="rest-pc-val">${pcCount}</span>
+        <button type="button" class="qbtn" id="rest-pc-inc" ${pcCount >= 10 ? 'disabled' : ''}>+</button>
+      </span>
+    </div>` : ''}
     <div style="display:flex;gap:.5rem;justify-content:flex-end;margin-top:.8rem">
       <button class="btn ghost" id="rest-cancel">${t('cancel')}</button>
       ${!isLong && (c.shortRestsSinceLong || 0) >= 3
@@ -1563,19 +1595,41 @@ function openRestModal(c, mode, onDone) {
         : `<button class="btn" id="rest-go">${t('restApply')}</button>`}
     </div>`;
 
-  $$('[data-rmove]', sheet).forEach(cb => cb.addEventListener('change', () => {
-    const id = cb.dataset.rmove;
-    if (cb.checked) {
-      if (picked.size >= 2) {
-        cb.checked = false;
-        toast('Maximum 2 mouvements par repos.');
-        return;
-      }
-      picked.add(id);
-    } else {
-      picked.delete(id);
+  const syncMoveUI = () => {
+    const tot = totalPicked();
+    const lbl = $('#rest-picked-lbl', sheet);
+    if (lbl) lbl.innerHTML = t('restMovesPicked', { n: tot });
+    for (const m of moves) {
+      const valEl = $(`[data-rmove-val="${m.id}"]`, sheet);
+      const decEl = $(`[data-rmove-dec="${m.id}"]`, sheet);
+      const incEl = $(`[data-rmove-inc="${m.id}"]`, sheet);
+      if (valEl) valEl.textContent = String(counts[m.id]);
+      if (decEl) decEl.disabled = counts[m.id] <= 0;
+      if (incEl) incEl.disabled = tot >= 2 || counts[m.id] >= 2;
     }
+  };
+
+  $$('[data-rmove-dec]', sheet).forEach(btn => btn.addEventListener('click', () => {
+    const id = btn.dataset.rmoveDec;
+    if (counts[id] > 0) { counts[id]--; syncMoveUI(); }
   }));
+  $$('[data-rmove-inc]', sheet).forEach(btn => btn.addEventListener('click', () => {
+    const id = btn.dataset.rmoveInc;
+    if (totalPicked() >= 2) { toast('Maximum 2 mouvements par repos.'); return; }
+    if (counts[id] < 2) { counts[id]++; syncMoveUI(); }
+  }));
+  if (isLong) {
+    const syncPcUI = () => {
+      const v = $('#rest-pc-val', sheet);
+      const dec = $('#rest-pc-dec', sheet);
+      const inc = $('#rest-pc-inc', sheet);
+      if (v) v.textContent = String(pcCount);
+      if (dec) dec.disabled = pcCount <= 1;
+      if (inc) inc.disabled = pcCount >= 10;
+    };
+    $('#rest-pc-dec', sheet)?.addEventListener('click', () => { if (pcCount > 1) { pcCount--; syncPcUI(); } });
+    $('#rest-pc-inc', sheet)?.addEventListener('click', () => { if (pcCount < 10) { pcCount++; syncPcUI(); } });
+  }
 
   $('#rest-cancel', sheet).addEventListener('click', () => back.remove());
   $('#rest-go', sheet).addEventListener('click', () => {
@@ -1584,42 +1638,42 @@ function openRestModal(c, mode, onDone) {
       return;
     }
     const logs = [];
-    const effHopeMax = Math.max(0, 6 - (c.scars || 0));
+    const effHopeMax = Math.max(0, 6 + (calcCompanionStats(c)?.hopeBonus || 0) - (c.scars || 0));
     const d4Roll = () => (1 + Math.floor(Math.random() * 4)) + tier;
     if (isLong) {
-      if (picked.has('heal')) { c.hp.current = c.hp.max; logs.push('PV au max'); }
-      if (picked.has('stress')) {
+      for (let n = 0; n < (counts.heal || 0); n++) { c.hp.current = c.hp.max; logs.push('PV au max'); }
+      for (let n = 0; n < (counts.stress || 0); n++) {
         c.stress.current = 0;
         if (c.companion?.stress) c.companion.stress.current = 0;
         logs.push('Stress 0');
       }
-      if (picked.has('armor')) { c.armorSlots.used = 0; logs.push('Armure réparée'); }
-      if (picked.has('prepare')) {
+      for (let n = 0; n < (counts.armor || 0); n++) { c.armorSlots.used = 0; logs.push('Armure réparée'); }
+      for (let n = 0; n < (counts.prepare || 0); n++) {
         const gain = $('#rest-ally', sheet).checked ? 2 : 1;
         c.hope.current = Math.min(effHopeMax, c.hope.current + gain);
         logs.push(`+${gain} Espoir`);
       }
-      if (picked.has('project')) logs.push('Projet avancé');
+      for (let n = 0; n < (counts.project || 0); n++) logs.push('Projet avancé');
       c.shortRestsSinceLong = 0;
       c.cardUses = {};
     } else {
-      if (picked.has('heal')) {
+      for (let n = 0; n < (counts.heal || 0); n++) {
         const v = d4Roll();
         c.hp.current = Math.min(c.hp.max, c.hp.current + v);
         logs.push(`+${v} PV`);
       }
-      if (picked.has('stress')) {
+      for (let n = 0; n < (counts.stress || 0); n++) {
         const v = d4Roll();
         c.stress.current = Math.max(0, c.stress.current - v);
         if (c.companion?.stress) c.companion.stress.current = Math.max(0, (c.companion.stress.current || 0) - v);
         logs.push(`−${v} Stress`);
       }
-      if (picked.has('armor')) {
+      for (let n = 0; n < (counts.armor || 0); n++) {
         const v = d4Roll();
         c.armorSlots.used = Math.max(0, (c.armorSlots.used || 0) - v);
         logs.push(`−${v} Armure`);
       }
-      if (picked.has('prepare')) {
+      for (let n = 0; n < (counts.prepare || 0); n++) {
         const gain = $('#rest-ally', sheet).checked ? 2 : 1;
         c.hope.current = Math.min(effHopeMax, c.hope.current + gain);
         logs.push(`+${gain} Espoir`);
@@ -1631,9 +1685,14 @@ function openRestModal(c, mode, onDone) {
     }
     /* SRD 2.0 : le MJ gagne 1d4 Peur sur un repos court, 1d4 + nombre de PJ sur un repos long. */
     const fearRoll = 1 + Math.floor(Math.random() * 4);
-    const pcCount = Math.max(1, getState().encounter?.pcCount || (getState().characters || []).length || 1);
     const fearGain = isLong ? fearRoll + pcCount : fearRoll;
-    setState(s => { s.fear = Math.min(30, (s.fear || 0) + fearGain); });
+    setState(s => {
+      s.fear = Math.min(30, (s.fear || 0) + fearGain);
+      if (isLong) {
+        s.encounter = s.encounter || { pcCount: 4, adj: {}, active: [], environmentId: null };
+        s.encounter.pcCount = pcCount;
+      }
+    });
     logs.push(`+${fearGain} Peur (MJ)`);
     saveChar(c);
     back.remove();
@@ -1660,7 +1719,7 @@ function editThresholds(c, ctx, onDone) {
         <b style="color:#ff9d6f">${t('sheetDmgMajor')}</b> : ≥ seuil Majeur (et &lt; Grave) → <b>2 PV</b><br>
         <b style="color:#ff6b6b">${t('sheetDmgSevere')}</b> : ≥ seuil Grave → <b>3 PV</b>
       </p>
-      <p class="dh-help">Seuils = base de votre armure (${c.armorCard.baseMajor}/${c.armorCard.baseSevere}, modifiable dans « Armure active ») + Niveau ${c.level} + bonus d'aptitudes${th.autoBonus ? ` + ${signed(th.autoBonus)} (feature d'armure : ${th.autoParts.join(' + ')})` : ''}.</p>
+      <p class="dh-help">Seuils = ${th.bareBones ? `${t('sheetBareBonesBadge')} (${th.baseMajor}/${th.baseSevere})` : `base de votre armure (${th.baseMajor}/${th.baseSevere}, modifiable dans « Armure active »)`} + Niveau ${c.level} + bonus d'aptitudes${th.autoBonus ? ` + ${signed(th.autoBonus)} (${th.autoParts.join(' + ')})` : ''}.</p>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:.7rem;margin:.8rem 0">
         <div class="field" style="margin:0"><label>${t('sheetMajorThreshCalc')}</label>
           <div class="dh-thr-live" id="lv-major">${th.major}</div></div>
@@ -1677,9 +1736,15 @@ function editThresholds(c, ctx, onDone) {
 
   $('#thr-bonus', sheet).addEventListener('input', () => {
     const b = parseInt($('#thr-bonus', sheet).value, 10) || 0;
-    const ab = armorBonus(c, ctx);
-    $('#lv-major', sheet).textContent = (c.armorCard.baseMajor || 0) + c.level + b + ab.bonus;
-    $('#lv-severe', sheet).textContent = (c.armorCard.baseSevere || 0) + c.level + b + ab.bonus;
+    const next = calcThresholdsDetail({ ...c, thresholds: { bonus: b } }, {
+      subclasses: ctx?.subclasses,
+      effTrait: ctx?.effTrait,
+      weapons: ctx?.weapons,
+      armors: ctx?.armors,
+      equipMods: ctx?.equipMods,
+    });
+    $('#lv-major', sheet).textContent = next.major;
+    $('#lv-severe', sheet).textContent = next.severe;
   });
   $('#thr-cancel', sheet).addEventListener('click', () => back.remove());
   $('#thr-save', sheet).addEventListener('click', () => {
@@ -1702,11 +1767,10 @@ function weaponPicker(c, ctx, onDone) {
   let tierFilter = null;
   let query = '';
   const tierMax = tierOf(c.level);
-  const pickSub = ctx.subclasses?.find(s => s.id === c.subclassId);
-  const hasSpellcast = !!pickSub?.spellcastTrait;
+  const canCast = hasSpellcast(c, ctx.subclasses);
   sheet.innerHTML = `
     <h3>Ajouter une arme (${ctx.weapons.length})</h3>
-    <div class="ms-meta">Palier ${tierMax} maximum · ${hasSpellcast ? 'armes magiques autorisées (Incantation)' : 'armes magiques indisponibles (aucun trait d’Incantation)'}</div>
+    <div class="ms-meta">Palier ${tierMax} maximum · ${canCast ? 'armes magiques autorisées (Incantation)' : 'armes magiques indisponibles (aucun trait d’Incantation)'}</div>
     <div class="search-bar">
       <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
       <input type="text" id="wp-q" placeholder="Rechercher (nom, trait, feature…)" autocomplete="off">
@@ -1725,7 +1789,7 @@ function weaponPicker(c, ctx, onDone) {
     const q = query.toLowerCase();
     const hits = ctx.weapons
       .filter(w => w.tier <= tierMax)
-      .filter(w => hasSpellcast || w.dmgType !== 'mag')
+      .filter(w => canCast || w.dmgType !== 'mag')
       .filter(w => (!tierFilter || w.tier === tierFilter))
       .filter(w => !q || (w.fr + ' ' + w.en + ' ' + (w.desc || '')).toLowerCase().includes(q))
       .sort((a, b) => a.tier - b.tier || a.fr.localeCompare(b.fr, 'fr'))
@@ -1744,6 +1808,7 @@ function weaponPicker(c, ctx, onDone) {
       c.weapons.push({
         uid: uid(), compendiumId: w.id, name: w.fr, trait: w.trait, range: w.range,
         dice: w.dice, dmgBonus: w.dmgBonus || 0, dmgType: w.dmgType, feature: w.desc || '',
+        ...(w.modifiers ? { modifiers: w.modifiers } : {}),
         hands: w.burden === 'twoHanded' ? 'two' : 'one',
         state: 'active', primary: !c.weapons.some(x => x.primary), secondary: false,
       });
@@ -1826,6 +1891,7 @@ function armorPicker(c, ctx, onDone) {
         compendiumId: a.id, name: a.fr,
         baseScore: a.armorScore, baseMajor: a.major, baseSevere: a.severe,
         feature: a.desc || '',
+        ...(a.modifiers ? { modifiers: a.modifiers } : {}),
       };
       c.armorId = a.id; /* cohérence avec les anciens champs */
       saveChar(c);
@@ -1957,19 +2023,20 @@ function openInventoryCatalog(c, ctx, onDone) {
 
 /* ================= ONGLETS « PLUS » (contenus existants) ================= */
 async function tabCards(body, c, ctx) {
-  const { cards, domains, main, params } = ctx;
-  const inHand = c.domainCards.filter(x => x.inHand);
-  const inVault = c.domainCards.filter(x => !x.inHand);
+  const { cards, domains, armors, weapons, equipMods, main, params } = ctx;
+  const maxHand = calcMaxLoadout(c, { armors, weapons, equipMods });
+  const inHand = c.domainCards.filter(x => x.inHand && !isPermanentVaultCard(x.cardId));
+  const inVault = c.domainCards.filter(x => !x.inHand || isPermanentVaultCard(x.cardId));
   body.innerHTML = `
     <div class="panel">
       <div class="p-head"><span class="rb-lbl">${t('sheetDomainCards')}</span>
-        <span class="tag">${inHand.length}/5 en main · ${c.domainCards.length} au total</span></div>
+        <span class="tag">${inHand.length}/${maxHand} en main · ${c.domainCards.length} au total</span></div>
       <div id="cards-list"></div>
     </div>
     <div class="panel" style="margin-top:.9rem">
       <div class="p-head"><span class="rb-lbl">${t('sheetVaultBtn')}</span>
         <span class="tag">${inVault.length} rangée(s)</span></div>
-      <div class="rl-sub" style="padding:.15rem 0 .4rem">${t('sheetVaultHint')}</div>
+      <div class="rl-sub" style="padding:.15rem 0 .4rem">${esc(t('sheetVaultHintDyn', { max: maxHand }))}</div>
       <div id="vault-list"></div>
     </div>`;
   const cardsList = $('#cards-list', body);
@@ -1981,23 +2048,30 @@ async function tabCards(body, c, ctx) {
     const useKey = `${cost.perLong ? 'long' : 'short'}:card:${dc.cardId}`;
     const isUsed = !!c.cardUses?.[useKey];
     const tok = c.cardTokens?.[dc.cardId] || 0;
+    const permVault = isPermanentVaultCard(dc.cardId);
     const actions = [];
     if (inVaultList) {
-      /* caveau : remise en main au prix de rappel (↻ X Espoirs) */
-      const recallCost = card.recall ? t(card.recall > 1 ? 'sheetHopeMany' : 'sheetHopeOne', { n: card.recall }) : t('sheetFree');
-      actions.push(`<button class="btn ghost small" data-return-card="${esc(dc.cardId)}">${esc(t('sheetReturnToHand', { cost: recallCost }))}</button>`);
+      if (permVault) {
+        actions.push(`<span class="tag" title="${esc(t('sheetVitalityNoRecall'))}">${t('sheetPermanentVault')}</span>`);
+      } else {
+        /* caveau : remise en main au prix de rappel (↻ X Espoirs) */
+        const recallCost = card.recall ? t(card.recall > 1 ? 'sheetHopeMany' : 'sheetHopeOne', { n: card.recall }) : t('sheetFree');
+        actions.push(`<button class="btn ghost small" data-return-card="${esc(dc.cardId)}">${esc(t('sheetReturnToHand', { cost: recallCost }))}</button>`);
+      }
     } else {
       if (cost.hope) actions.push(`<button class="btn ghost small" data-fx-hope="${cost.hope}">${esc(t('sheetActivate', { cost: t(cost.hope > 1 ? 'sheetHopeMany' : 'sheetHopeOne', { n: cost.hope }) }))}</button>`);
       if (cost.stress) actions.push(`<button class="btn ghost small" data-fx-stress="${cost.stress}">${esc(t('sheetMarkStress', { n: cost.stress }))}</button>`);
       if (cost.dice) actions.push(`<button class="btn ghost small" data-fx-dice="${esc(cost.dice)}" data-fx-name="${esc(card.fr)}" title="Lancer ${esc(cost.dice)}">🎲 ${esc(cost.dice)}</button>`);
       actions.push(`<button class="btn ghost small" data-toggle-hand="${esc(dc.cardId)}">${t('sheetToVault')}</button>`);
     }
-    actions.push(`<button class="btn ghost small" data-remove-card="${esc(dc.cardId)}">Retirer</button>`);
+    if (!permVault) {
+      actions.push(`<button class="btn ghost small" data-remove-card="${esc(dc.cardId)}">Retirer</button>`);
+    }
     const metaCtrls = `<span class="dc-meta-ctrls">
       ${cost.perRest ? `<button class="dc-use-btn ${isUsed ? 'used' : ''}" data-use-key="${esc(useKey)}">${cost.perLong ? '1×/long repos' : '1×/repos'}</button>` : ''}
       <span class="dc-tok" title="Jetons sur la carte"><button data-tok="${esc(dc.cardId)}:-1">−</button><span>${esc(tok)} jtn</span><button data-tok="${esc(dc.cardId)}:1">+</button></span>
     </span>`;
-    return `<div class="dcard ${dc.inHand ? '' : 'inactive'}">
+    return `<div class="dcard ${dc.inHand && !permVault ? '' : 'inactive'}">
       <div class="dc-head">
         <span class="dc-lvl">${card.level}</span>
         <span class="dc-name">${esc(card.fr)}</span>
@@ -2036,44 +2110,49 @@ async function tabCards(body, c, ctx) {
     c.cardTokens[k] = Math.max(0, Math.min(20, (c.cardTokens[k] || 0) + (+d)));
     update();
   }));
-  /* Fix 3 — prendre en main : si 5 cartes déjà en main, choisir laquelle ranger */
+  /* prendre en main : si limite dynamique (5 ou 4 avec Harmonisée) atteinte, choisir laquelle ranger */
   const takeInHand = (dc) => {
-    if (inHand.length >= 5) { chooseCardToVault(c, dc, cards, update); return; }
+    if (isPermanentVaultCard(dc.cardId)) { toast(t('sheetVitalityNoRecall')); return; }
+    if (inHand.length >= maxHand) { chooseCardToVault(c, dc, cards, update); return; }
     dc.inHand = true; update();
   };
   $$('[data-toggle-hand]', body).forEach(b => b.addEventListener('click', () => {
     const dc = c.domainCards.find(x => x.cardId === b.dataset.toggleHand);
+    if (!dc) return;
     if (dc.inHand) { dc.inHand = false; update(); }
     else takeInHand(dc);
   }));
-  /* caveau → remettre en main : paie le prix de rappel en Espoir, limite 5 stricte */
+  /* caveau → remettre en main : paie le prix de rappel en Espoir, limite dynamique stricte */
   $$('[data-return-card]', body).forEach(b => b.addEventListener('click', () => {
     const card = cards.find(x => x.id === b.dataset.returnCard);
     const dc = c.domainCards.find(x => x.cardId === b.dataset.returnCard);
+    if (!card || !dc) return;
+    if (isPermanentVaultCard(dc.cardId)) { toast(t('sheetVitalityNoRecall')); return; }
     const price = card.recall || 0;
     if (c.hope.current < price) {
       toast(price ? `Espoir insuffisant ! Rappel = ${price} Espoir${price > 1 ? 's' : ''} (${c.hope.current} disponible${c.hope.current > 1 ? 's' : ''})` : 'Espoir insuffisant !');
       return;
     }
     const completeRecall = () => {
-      const effHopeMax = Math.max(0, 6 - (c.scars || 0));
+      const effHopeMax = Math.max(0, 6 + (calcCompanionStats(c)?.hopeBonus || 0) - (c.scars || 0));
       c.hope.current -= price;
       dc.inHand = true;
       if (price) toast(`↻ Rappel : ${price === 1 ? '1 Espoir dépensé' : `${price} Espoirs dépensés`} — « ${card.fr} » revient en main (${c.hope.current}/${effHopeMax} restants)`);
       else toast(`↻ « ${card.fr} » revient en main (gratuit)`);
       update();
     };
-    if (inHand.length >= 5) { chooseCardToVault(c, dc, cards, completeRecall); return; }
+    if (inHand.length >= maxHand) { chooseCardToVault(c, dc, cards, completeRecall); return; }
     completeRecall();
   }));
   $$('[data-remove-card]', body).forEach(b => b.addEventListener('click', () => {
+    if (isPermanentVaultCard(b.dataset.removeCard)) { toast(t('sheetVitalityNoRecall')); return; }
     c.domainCards = c.domainCards.filter(x => x.cardId !== b.dataset.removeCard);
     update();
   }));
   /* ---- boutons d'activation rapide sur les cartes en main (v19) ---- */
   $$('[data-fx-hope]', body).forEach(b => b.addEventListener('click', () => {
     const n = +b.dataset.fxHope;
-    const effHopeMax = Math.max(0, 6 - (c.scars || 0));
+    const effHopeMax = Math.max(0, 6 + (calcCompanionStats(c)?.hopeBonus || 0) - (c.scars || 0));
     if (c.hope.current < n) { toast(`Espoir insuffisant ! (${c.hope.current}/${n} requis)`); return; }
     c.hope.current -= n;
     toast(`✦ ${n === 1 ? '1 Espoir dépensé' : `${n} Espoirs dépensés`} — ${c.hope.current}/${effHopeMax} restants`);
@@ -2132,28 +2211,37 @@ function featureSection(title, count, html) {
 }
 
 function tabFeatures(body, c, ctx) {
-  const { cl, sub, classes = [], transformations = [], beastforms = [] } = ctx;
+  const { cl, sub, classes = [], subclasses = [], transformations = [], beastforms = [], compStats = null } = ctx;
   const hopeName = typeof c.hopeAbility === 'string' ? c.hopeAbility : c.hopeAbility?.name;
   const hopeDesc = (typeof c.hopeAbility === 'object' ? c.hopeAbility?.desc : '') || cl?.hopeDesc || '';
   const hopeFeat = hopeName ? [{ name: `✦ ${hopeName}`, desc: hopeDesc }] : [];
   const classFeats = cl?.features || [];
   const sec1 = [...hopeFeat, ...classFeats];
-  const RANKS = ['Fondation', 'Spécialisation', 'Spécialisation', t('sheetMastery'), t('sheetMastery'), t('sheetMastery')];
-  const acquiredSubcards = Math.max(1, c.subcardCount || 1);
-  const subFeats = (sub?.features || []).slice(0, acquiredSubcards).map((f, i) => ({ ...f, __rank: RANKS[i] || t('sheetMastery') }));
+  const acquiredSubcards = Math.max(1, Math.min(3, c.subcardCount || 1));
+  const rankLabels = [t('sheetFoundation'), t('sheetSpecialization'), t('sheetMastery')];
+  const subFeats = unlockedSubclassFeatures(sub, acquiredSubcards).map(f => ({
+    ...f,
+    __rank: rankLabels[f.rankIndex] || t('sheetMastery'),
+  }));
   const ancFeats = c.ancestry?.abilities || [];
   const comFeat = c.community?.ability ? [c.community.ability] : [];
 
-  /* Multiclassage */
+  /* Multiclassage : aptitude de classe secondaire + carte de Fondation de sous-classe */
   const mcCl = (c.multiclassed && c.multiclassClassId) ? classes.find(x => x.id === c.multiclassClassId) : null;
+  const mcSubId = c.multiclassSubclassId || c.multiclassSubId;
+  const mcSub = (c.multiclassed && mcSubId) ? subclasses.find(x => x.id === mcSubId) : null;
+  const mcSubFeats = mcSub ? unlockedSubclassFeatures(mcSub, 1) : [];
+  const mcCount = (mcCl?.features?.length || 0) + mcSubFeats.length;
   const mcSection = mcCl
-    ? featureSection(`Multiclassage — ${esc(mcCl.fr)}`, (mcCl.features || []).length,
-        (mcCl.features || []).map(f => featureCardHTML(f, 'Multiclassage', null, c)).join(''))
+    ? featureSection(`Multiclassage — ${esc(mcCl.fr)}${mcSub ? ` · ${esc(mcSub.fr)}` : ''}`, mcCount,
+        (mcCl.features || []).map(f => featureCardHTML(f, 'Multiclassage', null, c)).join('')
+        + mcSubFeats.map(f => featureCardHTML(f, mcSub.fr, t('sheetFoundation'), c)).join(''))
     : '';
 
   /* Transformation */
   const trRaw = (c.transformation || '').trim().toLowerCase();
-  const trDef = trRaw ? transformations.find(t => t.fr.toLowerCase() === trRaw || t.en.toLowerCase() === trRaw || t.id.toLowerCase() === trRaw) : null;
+  const trDef = (c.transformationId ? transformations.find(tr => tr.id === c.transformationId) : null)
+    || (trRaw ? transformations.find(tr => tr.fr.toLowerCase() === trRaw || tr.en.toLowerCase() === trRaw || tr.id.toLowerCase() === trRaw) : null);
   const trSection = trDef
     ? featureSection(`Transformation — ${esc(trDef.fr)}`, trDef.features.length,
         trDef.features.map(f => featureCardHTML(f, 'Transformation', null, c)).join(''))
@@ -2167,10 +2255,84 @@ function tabFeatures(body, c, ctx) {
   const activeBf = resolveBeastform(bfMeta, c.beastform, beastforms, c.traits);
   const pickedMeta = bfMeta || null;
   const isVarPicked = pickedMeta?.trait === 'variable';
+  const isHybridPicked = !!pickedMeta?.hybrid;
   const baseCandidates = (maxBaseTier) => beastforms.filter(b => b.tier <= maxBaseTier && !b.evolved && !b.hybrid && b.trait !== 'variable');
   const bfOptLabel = (b) => b.trait === 'variable'
     ? `P${b.tier} · ${esc(b.fr)} (+${b.traitBonus} Trait, Éva +${b.evasionBonus}, Dégâts +${b.dmgBonus})`
     : `P${b.tier} · ${esc(b.fr)} (${T.traits[b.trait] || b.trait} +${b.traitBonus}, Éva +${b.evasionBonus})`;
+
+  let hybridState = (() => {
+    if (!isHybridPicked) return { baseIds: [], trait: 'strength', advs: [], featKeys: [] };
+    const maxB = pickedMeta.tier >= 4 ? 3 : 2;
+    const capT = pickedMeta.tier >= 4 ? 3 : 2;
+    const baseIds = (c.beastform?.baseIds || []).slice(0, maxB);
+    const bases = baseIds.map(id => baseCandidates(capT).find(b => b.id === id)).filter(Boolean);
+    const poolFeats = bases.flatMap(b => (b.features || []).map((f, idx) => ({ key: `${b.id}:${idx}`, ...f })));
+    const savedNames = new Set((c.beastform?.features || []).map(f => f.name));
+    const featKeys = poolFeats.filter(f => savedNames.has(f.name)).map(f => f.key);
+    return {
+      baseIds,
+      trait: c.beastform?.trait || 'strength',
+      advs: [...(c.beastform?.advantages || [])],
+      featKeys,
+    };
+  })();
+
+  const hybridHTML = (bf) => {
+    if (!bf?.hybrid) return '';
+    const maxBases = bf.tier >= 4 ? 3 : 2;
+    const capTier = bf.tier >= 4 ? 3 : 2;
+    const maxAdv = bf.tier >= 4 ? 5 : 4;
+    const maxFeats = bf.tier >= 4 ? 3 : 2;
+    const candidates = baseCandidates(capTier);
+    const validBaseIds = hybridState.baseIds.filter(id => candidates.some(b => b.id === id)).slice(0, maxBases);
+    hybridState.baseIds = validBaseIds;
+    const selectedBases = validBaseIds.map(id => candidates.find(b => b.id === id)).filter(Boolean);
+    const allowedTraits = [...new Set(['strength', ...selectedBases.map(b => b.trait).filter(tr => tr && tr !== 'variable')])];
+    if (!allowedTraits.includes(hybridState.trait)) hybridState.trait = allowedTraits[0] || 'strength';
+    const advPool = [...new Set(selectedBases.flatMap(b => b.advantages || []))];
+    hybridState.advs = hybridState.advs.filter(a => advPool.includes(a)).slice(0, maxAdv);
+    if (!hybridState.advs.length && advPool.length) hybridState.advs = advPool.slice(0, maxAdv);
+    const featPool = selectedBases.flatMap(b => (b.features || []).map((f, idx) => ({ key: `${b.id}:${idx}`, baseName: b.fr, ...f })));
+    hybridState.featKeys = hybridState.featKeys.filter(k => featPool.some(f => f.key === k)).slice(0, maxFeats);
+    if (!hybridState.featKeys.length && featPool.length) hybridState.featKeys = featPool.slice(0, maxFeats).map(f => f.key);
+    return `
+      <div style="margin-top:.55rem;padding:.55rem;border:1px solid var(--border);border-radius:8px;background:var(--panel-3)">
+        <div style="font-size:.78rem;font-weight:700;margin-bottom:.35rem">${esc(t('sheetHybridBases', { n: validBaseIds.length, max: maxBases }))} (Paliers 1–${capTier})</div>
+        <div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-bottom:.5rem">
+          ${candidates.map(b => {
+            const checked = validBaseIds.includes(b.id);
+            const dis = !checked && validBaseIds.length >= maxBases;
+            return `<label class="filter-chip ${checked ? 'active' : ''}" style="cursor:pointer;${dis ? 'opacity:.45' : ''}"><input type="checkbox" data-bf-hbase="${b.id}" ${checked ? 'checked' : ''} ${dis ? 'disabled' : ''} style="margin-right:4px">P${b.tier} ${esc(b.fr)}</label>`;
+          }).join('')}
+        </div>
+        ${selectedBases.length ? `
+        <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;margin-bottom:.45rem">
+          <span style="font-size:.78rem;font-weight:700">${t('sheetHybridTrait')} :</span>
+          <select id="bf-htrait" style="background:var(--panel);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:.25rem .45rem;font-size:.78rem">
+            ${allowedTraits.map(tr => `<option value="${tr}" ${hybridState.trait === tr ? 'selected' : ''}>${T.traits[tr] || tr}</option>`).join('')}
+          </select>
+        </div>
+        <div style="font-size:.76rem;font-weight:700;margin-bottom:.25rem">${esc(t('sheetHybridAdvs', { n: hybridState.advs.length, max: maxAdv }))}</div>
+        <div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-bottom:.45rem">
+          ${advPool.map(a => {
+            const on = hybridState.advs.includes(a);
+            const dis = !on && hybridState.advs.length >= maxAdv;
+            return `<label class="filter-chip ${on ? 'active' : ''}" style="cursor:pointer;${dis ? 'opacity:.45' : ''}"><input type="checkbox" data-bf-hadv="${esc(a)}" ${on ? 'checked' : ''} ${dis ? 'disabled' : ''} style="margin-right:4px">${esc(a)}</label>`;
+          }).join('')}
+        </div>
+        <div style="font-size:.76rem;font-weight:700;margin-bottom:.25rem">${esc(t('sheetHybridFeats', { n: hybridState.featKeys.length, max: maxFeats }))}</div>
+        <div style="display:flex;flex-wrap:wrap;gap:.3rem">
+          ${featPool.map(f => {
+            const on = hybridState.featKeys.includes(f.key);
+            const dis = !on && hybridState.featKeys.length >= maxFeats;
+            return `<label class="filter-chip ${on ? 'active' : ''}" style="cursor:pointer;${dis ? 'opacity:.45' : ''}" title="${esc(f.desc)}"><input type="checkbox" data-bf-hfeat="${esc(f.key)}" ${on ? 'checked' : ''} ${dis ? 'disabled' : ''} style="margin-right:4px">${esc(f.name)} (${esc(f.baseName)})</label>`;
+          }).join('')}
+        </div>` : ''}
+      </div>`;
+  };
+
+  const bfStressCost = pickedMeta?.hybrid ? (pickedMeta.tier >= 4 ? 3 : 2) : 1;
   const bfSection = isDruid ? `
     <div class="panel">
       <div class="p-head"><span class="rb-lbl">${t('sheetBeastformLbl')}</span><span class="tag">${activeBf ? `Active : ${esc(activeBf.fr)}` : `Palier ≤ ${maxTier}`}</span></div>
@@ -2186,19 +2348,22 @@ function tabFeatures(body, c, ctx) {
           <option value="">${t('sheetPickBeastform')}</option>
           ${availBf.map(b => `<option value="${b.id}" ${c.beastform?.id === b.id ? 'selected' : ''}>${bfOptLabel(b)}</option>`).join('')}
         </select>
-        <select id="bf-base" style="flex:1;min-width:190px;background:var(--panel-3);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:.4rem .5rem;font-size:.8rem;display:${isVarPicked ? '' : 'none'}">
+        <select id="bf-base" style="flex:1;min-width:190px;background:var(--panel-3);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:.4rem .5rem;font-size:.8rem;display:${isVarPicked && !isHybridPicked ? '' : 'none'}">
           <option value="">${t('sheetBaseBeastform', { tier: pickedMeta?.tier >= 4 ? '1–2' : '1' })}</option>
           ${baseCandidates(pickedMeta?.tier >= 4 ? 2 : 1).map(b => `<option value="${b.id}" ${c.beastform?.baseId === b.id ? 'selected' : ''}>P${b.tier} · ${esc(b.fr)} (${T.traits[b.trait]} +${b.traitBonus}, ${b.dmgDice}${fmtBonus(b.dmgBonus)})</option>`).join('')}
         </select>
-        <label class="dhr-hopespend" style="margin:0"><input type="checkbox" id="bf-stress" checked> −1 Stress</label>
+        <label class="dhr-hopespend" style="margin:0"><input type="checkbox" id="bf-stress" checked> <span id="bf-stress-lbl">−${bfStressCost} Stress</span></label>
         <button class="btn small" id="bf-activate">${t('sheetTransformBtn')}</button>
       </div>
+      <div id="bf-hybrid-box">${isHybridPicked ? hybridHTML(pickedMeta) : ''}</div>
     </div>` : '';
 
   /* Compagnon animal (Rôdeur Maître des bêtes / Beastbound) */
-  const compSection = c.companion ? `
+  const cs = compStats || calcCompanionStats(c);
+  const compUps = Array.isArray(c.companion?.upgrades) ? c.companion.upgrades : [];
+  const compSection = c.companion && cs ? `
     <div class="panel">
-      <div class="p-head"><span class="rb-lbl">${t('sheetCompanionBtn')}</span><span class="tag">Stress ${c.companion.stress?.current || 0}/${c.companion.stress?.max || 3}</span></div>
+      <div class="p-head"><span class="rb-lbl">${t('sheetCompanionBtn')}</span><span class="tag">${cs.diceCount}${cs.dice}${cs.dmgBonus ? `+${cs.dmgBonus}` : ''} · ${esc(L(cs.range))} · Éva ${cs.evasion} · Stress ${c.companion.stress?.current || 0}/${cs.stressMax}</span></div>
       <div class="dh-wgrid">
         <label class="dh-fl"><span>Nom</span><input data-comp="name" value="${esc(c.companion.name || '')}"></label>
         <label class="dh-fl"><span>${t('sheetSpecies')}</span><input data-comp="species" value="${esc(c.companion.species || '')}"></label>
@@ -2210,7 +2375,7 @@ function tabFeatures(body, c, ctx) {
       </div>
       <div style="display:flex;align-items:center;gap:.45rem;margin:.6rem 0;flex-wrap:wrap">
         <span class="dh-g-lbl">${t('sheetCompanionStress')}</span>
-        ${Array.from({ length: c.companion.stress?.max || 3 }, (_, i) => `<button class="dh-box stress ${i < (c.companion.stress?.current || 0) ? 'on' : ''}" data-comp-st="${i}"></button>`).join('')}
+        ${Array.from({ length: cs.stressMax }, (_, i) => `<button class="dh-box stress ${i < (c.companion.stress?.current || 0) ? 'on' : ''}" data-comp-st="${i}"></button>`).join('')}
         <button class="btn ghost small" id="comp-add-st">${t('sheetPlusSlot')}</button>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:.45rem">
@@ -2218,7 +2383,22 @@ function tabFeatures(body, c, ctx) {
           <div class="dh-exprow" style="margin:0">
             <input class="dh-exp-name" data-comp-exp="${i}:name" value="${esc(ex.name || '')}" placeholder="Expérience compagnon">
             <input type="number" class="dh-ribbon" data-comp-exp="${i}:mod" value="${ex.mod ?? 2}" min="-9" max="9">
+            ${cs.expBonus ? `<span class="tag" title="Bonus Perspicace">+${cs.expBonus}</span>` : ''}
           </div>`).join('')}
+      </div>
+      <div style="margin-top:.65rem;padding-top:.55rem;border-top:1px solid var(--border)">
+        <div style="font-size:.78rem;font-weight:700;margin-bottom:.35rem">${t('sheetCompanionUpgrades')} (${compUps.length})</div>
+        <div style="display:flex;flex-wrap:wrap;gap:.3rem">
+          ${COMPANION_UPGRADES.map(u => {
+            const cnt = compUps.filter(x => x === u.id).length;
+            const lbl = getLang() === 'en' ? u.en : u.fr;
+            const dsc = getLang() === 'en' ? u.descEn : u.descFr;
+            return `<span class="filter-chip ${cnt ? 'active' : ''}" style="display:inline-flex;align-items:center;gap:4px" title="${esc(dsc)}">
+              <button type="button" data-comp-up-add="${u.id}" style="background:none;border:0;color:inherit;font:inherit;cursor:pointer;padding:0">${esc(lbl)}${cnt > 1 ? ` ×${cnt}` : ''}</button>
+              ${cnt > 0 ? `<button type="button" data-comp-up-rem="${u.id}" style="background:none;border:0;color:inherit;font-weight:800;cursor:pointer;padding:0 2px" aria-label="${t('delete')}">×</button>` : ''}
+            </span>`;
+          }).join('')}
+        </div>
       </div>
     </div>` : '';
 
@@ -2246,19 +2426,64 @@ function tabFeatures(body, c, ctx) {
   }));
 
   /* Forme bestiale actions */
+  const bindHybridBox = (bf) => {
+    const hBox = $('#bf-hybrid-box', body);
+    if (!hBox) return;
+    hBox.innerHTML = bf?.hybrid ? hybridHTML(bf) : '';
+    if (!bf?.hybrid) return;
+    $$('[data-bf-hbase]', hBox).forEach(cb => cb.addEventListener('change', () => {
+      const bid = cb.dataset.bfHbase;
+      if (cb.checked) {
+        if (!hybridState.baseIds.includes(bid)) hybridState.baseIds.push(bid);
+      } else {
+        hybridState.baseIds = hybridState.baseIds.filter(x => x !== bid);
+      }
+      hybridState.advs = [];
+      hybridState.featKeys = [];
+      bindHybridBox(bf);
+    }));
+    $('#bf-htrait', hBox)?.addEventListener('change', (e) => {
+      hybridState.trait = e.target.value;
+    });
+    $$('[data-bf-hadv]', hBox).forEach(cb => cb.addEventListener('change', () => {
+      const a = cb.dataset.bfHadv;
+      if (cb.checked) {
+        if (!hybridState.advs.includes(a)) hybridState.advs.push(a);
+      } else {
+        hybridState.advs = hybridState.advs.filter(x => x !== a);
+      }
+      bindHybridBox(bf);
+    }));
+    $$('[data-bf-hfeat]', hBox).forEach(cb => cb.addEventListener('change', () => {
+      const fk = cb.dataset.bfHfeat;
+      if (cb.checked) {
+        if (!hybridState.featKeys.includes(fk)) hybridState.featKeys.push(fk);
+      } else {
+        hybridState.featKeys = hybridState.featKeys.filter(x => x !== fk);
+      }
+      bindHybridBox(bf);
+    }));
+  };
+  if (isHybridPicked) bindHybridBox(pickedMeta);
+
   $('#bf-pick', body)?.addEventListener('change', (e) => {
     const bf = beastforms.find(x => x.id === e.target.value);
     const baseSel = $('#bf-base', body);
-    if (!baseSel) return;
-    if (bf?.trait === 'variable') {
-      const cap = bf.tier >= 4 ? 2 : 1;
-      baseSel.style.display = '';
-      baseSel.innerHTML = `<option value="">${t('sheetBaseBeastform', { tier: cap === 2 ? '1–2' : '1' })}</option>`
-        + baseCandidates(cap).map(b => `<option value="${b.id}">P${b.tier} · ${esc(b.fr)} (${T.traits[b.trait]} +${b.traitBonus}, ${b.dmgDice}${fmtBonus(b.dmgBonus)})</option>`).join('');
-    } else {
-      baseSel.style.display = 'none';
-      baseSel.value = '';
+    const stLbl = $('#bf-stress-lbl', body);
+    if (stLbl) stLbl.textContent = `−${bf?.hybrid ? (bf.tier >= 4 ? 3 : 2) : 1} Stress`;
+    if (baseSel) {
+      if (bf?.trait === 'variable' && !bf.hybrid) {
+        const cap = bf.tier >= 4 ? 2 : 1;
+        baseSel.style.display = '';
+        baseSel.innerHTML = `<option value="">${t('sheetBaseBeastform', { tier: cap === 2 ? '1–2' : '1' })}</option>`
+          + baseCandidates(cap).map(b => `<option value="${b.id}">P${b.tier} · ${esc(b.fr)} (${T.traits[b.trait]} +${b.traitBonus}, ${b.dmgDice}${fmtBonus(b.dmgBonus)})</option>`).join('');
+      } else {
+        baseSel.style.display = 'none';
+        baseSel.value = '';
+      }
     }
+    hybridState = { baseIds: [], trait: 'strength', advs: [], featKeys: [] };
+    bindHybridBox(bf);
   });
   $('#bf-exit', body)?.addEventListener('click', () => {
     c.beastform = null;
@@ -2271,6 +2496,42 @@ function tabFeatures(body, c, ctx) {
     if (!id) { toast('Sélectionnez une Forme bestiale.'); return; }
     const bf = beastforms.find(x => x.id === id);
     if (!bf) return;
+    if (bf.hybrid) {
+      const maxBases = bf.tier >= 4 ? 3 : 2;
+      const capTier = bf.tier >= 4 ? 3 : 2;
+      const maxAdv = bf.tier >= 4 ? 5 : 4;
+      const maxFeats = bf.tier >= 4 ? 3 : 2;
+      const pickedBases = hybridState.baseIds
+        .map(bid => baseCandidates(capTier).find(b => b.id === bid))
+        .filter(Boolean)
+        .slice(0, maxBases);
+      if (pickedBases.length !== maxBases) {
+        toast(t('sheetPickHybridBases', { n: maxBases }));
+        return;
+      }
+      const stCost = bf.tier >= 4 ? 3 : 2;
+      if ($('#bf-stress', body)?.checked) {
+        if (c.stress.current + stCost > c.stress.max) { toast('Stress au maximum !'); return; }
+        c.stress.current += stCost;
+      }
+      const featPool = pickedBases.flatMap(b => (b.features || []).map((f, idx) => ({ key: `${b.id}:${idx}`, name: f.name, desc: f.desc })));
+      const chosenFeats = featPool
+        .filter(f => hybridState.featKeys.includes(f.key))
+        .slice(0, maxFeats)
+        .map(({ name, desc }) => ({ name, desc }));
+      c.beastform = {
+        id: bf.id,
+        fr: `${bf.fr} (${pickedBases.map(b => b.fr).join(' + ')})`,
+        baseIds: pickedBases.map(b => b.id),
+        trait: hybridState.trait || pickedBases[0].trait || 'strength',
+        advantages: hybridState.advs.slice(0, maxAdv),
+        features: chosenFeats,
+      };
+      saveChar(c);
+      toast(`🐾 Transformation : ${c.beastform.fr} active !`);
+      render(ctx.main, ctx.params);
+      return;
+    }
     const baseId = bf.trait === 'variable' ? ($('#bf-base', body)?.value || '') : '';
     if (bf.trait === 'variable' && !baseId) {
       toast(t('sheetPickBaseBeastform'));
@@ -2309,6 +2570,21 @@ function tabFeatures(body, c, ctx) {
     saveChar(c);
     render(ctx.main, ctx.params);
   });
+  $$('[data-comp-up-add]', body).forEach(b => b.addEventListener('click', () => {
+    if (!c.companion) return;
+    c.companion.upgrades = Array.isArray(c.companion.upgrades) ? c.companion.upgrades : [];
+    c.companion.upgrades.push(b.dataset.compUpAdd);
+    saveChar(c);
+    render(ctx.main, ctx.params);
+  }));
+  $$('[data-comp-up-rem]', body).forEach(b => b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!c.companion || !Array.isArray(c.companion.upgrades)) return;
+    const idx = c.companion.upgrades.lastIndexOf(b.dataset.compUpRem);
+    if (idx >= 0) c.companion.upgrades.splice(idx, 1);
+    saveChar(c);
+    render(ctx.main, ctx.params);
+  }));
   $$('[data-comp-exp]', body).forEach(inp => inp.addEventListener('change', () => {
     if (!c.companion) return;
     const [idx, k] = inp.dataset.compExp.split(':');
@@ -2321,7 +2597,7 @@ function tabFeatures(body, c, ctx) {
   /* ---- boutons d'activation rapide : dépense Espoir ---- */
   $$('[data-fx-hope]', body).forEach(b => b.addEventListener('click', () => {
     const n = +b.dataset.fxHope;
-    const effHopeMax = Math.max(0, 6 - (c.scars || 0));
+    const effHopeMax = Math.max(0, 6 + (calcCompanionStats(c)?.hopeBonus || 0) - (c.scars || 0));
     if (c.hope.current < n) { toast(`Espoir insuffisant ! (${c.hope.current}/${n} requis)`); return; }
     c.hope.current -= n;
     saveChar(c);
@@ -2404,7 +2680,7 @@ function chooseCardToVault(c, wanted, cards, onDone) {
   back.appendChild(sheet);
   document.body.appendChild(back);
   back.addEventListener('click', (e) => { if (e.target === back) back.remove(); });
-  const inHand = c.domainCards.filter(x => x.inHand);
+  const inHand = c.domainCards.filter(x => x.inHand && !isPermanentVaultCard(x.cardId));
   sheet.innerHTML = `
     <h3>${t('sheetHandFull')}</h3>
     <div class="ms-meta">Pour prendre « ${esc(wanted ? (cards.find(x => x.id === wanted.cardId)?.fr || 'cette carte') : 'cette carte')} », choisissez une carte à ranger au caveau :</div>
