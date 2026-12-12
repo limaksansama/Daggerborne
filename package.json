@@ -1,6 +1,6 @@
 {
   "name": "daggerborne-android",
-  "version": "0.8.1-BETA",
+  "version": "0.8.2-BETA",
   "private": true,
   "type": "module",
   "description": "Android packaging for the Daggerborne PWA",

@@ -3,7 +3,30 @@
 Toutes les modifications notables de **Daggerborne** sont documentées dans ce fichier.
 
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
-La version de référence du projet est celle de `package.json` (`0.8.0-BETA`).
+La version de référence du projet est celle de `package.json` (`0.8.2-BETA`).
+
+## [0.8.2-BETA] — 12 décembre 2026
+
+### Ajouté — icônes vectorielles & polissage visuel
+
+- **Icônes officielles des 10 domaines SRD 2.0 (`js/icons.js`)** : rendu vectoriel SVG inline monochrome (`fill="currentColor"`) pour les 10 domaines (*Arcane*, *Lame*, *Os*, *Codex*, *Effroi*, *Grâce*, *Minuit*, *Sagesse*, *Splendeur*, *Vaillance*) dans le Compendium, l'assistant de création et la fiche de personnage.
+- **Remplacement des emojis d'interface par des pictogrammes SVG (`js/icons.js`)** : onglets du Compendium et des Outils du MJ, puces de catégories (`Butin`, `Consommables`, `Armes`, `Armures`), potions de départ, modales de repos / mouvement de mort / export, lanceur de dés flottant et bouton d'utilisation des consommables (`.btn-use-item` doré translucide).
+- **Typographie, uniformité et ergonomie** : polices `Overpass` complètes avec `unicode-range` latin-ext, titres `Cinzel` à interligne ajusté pour les capitales accentuées, champs d'Expériences (`.dh-exp-name`) et zones de texte uniformisés sans redimensionnement libre, libellés complets `Physique` / `Magique`, badge pill `Max 12` sur le pool de Peur, marge de défilement inférieure étendue et mention SRD 2.0 / DPCGL 2.0 mise à jour dans les Réglages.
+
+### Corrigé — audit complet SRD 2.0 (Lots 1 à 4)
+
+- **Données SRD 2.0 (`data/*.json`, `data/en/*.json`)** : restauration des descriptions complètes (*Enchanted*, *Splintering*, communautés, transformations, forme bestiale hybride mythique), suppression des artefacts OCR et pieds de page SRD, correction des coquilles FR, et parité complète des modificateurs et objets de départ de classe (`startingItems`).
+- **Moteur de règles, création & montée en niveau (`rules.js`, `feat-parse.js`, `create.js`, `levelup.js`, `character-migrate.js`)** :
+  - restrictions par palier pour `+1 Maîtrise` et les cartes de sous-classe évoluées (Palier 3+), avec verrouillage du multiclassage borné au palier (`multiclassTier`) ;
+  - déblocage complet du multiclassage (choix de sous-classe secondaire, trait d'Incantation applicable et accès aux armes magiques) et regroupement des aptitudes de sous-classe par rang ;
+  - intégration du compagnon animal (dégâts `1d6` évolutifs par entraînements, bonus d'Espoir et d'attaque), modificateurs d'équipement structurés (*Pompeuse*, *Fiable*, *Double emploi*…), overrides SRD (*Bare Bones*, *Vitalité* au caveau permanent, *Attuned*), formes bestiales hybrides paramétrables, règle de *Conception réfléchie* (Clank) et calcul des repos longs avec `pcCount` et avertissement après 3 repos courts.
+- **Fiabilité & stockage** : comparaison structurelle lors de la migration pour éviter les réécritures inutiles à l'ouverture d'une fiche, support bilingue `Bulky`/`Massive`, et gestion des modificateurs d'Incantation négatifs.
+
+### Technique & vérifications
+
+- **Version** : `v.0.8.2-BETA` ; `DATA_VER` `v37`, cache `daggerborne-v73` (`?v=73`, précachant `./js/icons.js`).
+- **Vérifications** : `npm run lint` OK (`23` fichiers JS), `npm test` OK (`78` tests), `npm run build` OK (`Static site ready`).
+- **APK** : généré et publié automatiquement par `.github/workflows/build-apk.yml` lors du push vers GitHub (tag `v0.8.2-beta`).
 
 ## [0.8.1-BETA] — 5 décembre 2026
 
