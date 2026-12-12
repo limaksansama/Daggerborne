@@ -5,6 +5,7 @@ import { $, $$, el, esc, getState, toast } from './core.js';
 import { rollDuality, rollDice, isRolling } from './dice3d.js';
 
 import { t, getLang } from './i18n.js';
+import { uiIcon } from './icons.js';
 /* icônes SVG : d12 stylisé (pentagone) + horloge */
 const D12 = (fill, stroke) => `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
   <polygon points="12,1.8 21,8.3 17.6,18.6 6.4,18.6 3,8.3" fill="${fill}" stroke="${stroke}" stroke-width="1.2"/>
@@ -35,7 +36,7 @@ function applyFabState() {
   if (tbtn) {
     tbtn.setAttribute('aria-expanded', String(!dockCollapsed));
     tbtn.innerHTML = dockCollapsed
-      ? `${DOCK_EXPAND}<span class="d3d-dock-mini" aria-hidden="true">🎲</span>`
+      ? `${DOCK_EXPAND}<span class="d3d-dock-mini" aria-hidden="true">${uiIcon('dice')}</span>`
       : DOCK_CHEVRON_RIGHT;
   }
 }

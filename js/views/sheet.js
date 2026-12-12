@@ -15,6 +15,7 @@ import { openLevelUp } from './levelup.js';
 import { migrate } from '../character-migrate.js';
 
 import { t, getLang, L } from '../i18n.js';
+import { domainIcon, uiIcon } from '../icons.js';
 import { featParse } from '../feat-parse.js';
 const TRAIT_KEYS = ['agility', 'strength', 'finesse', 'instinct', 'presence', 'knowledge'];
 const DICE = ['d4', 'd6', 'd8', 'd10', 'd12', 'd20'];
@@ -129,7 +130,7 @@ export async function render(main, params) {
         ${c.portrait
           ? `<img src="${esc(c.portrait)}" alt="${esc(c.name || 'Portrait')}" class="dh-portrait-img">
              <button type="button" class="dh-portrait-del" id="dh-portrait-del" title="Retirer le portrait" aria-label="Retirer le portrait">×</button>
-             <span class="dh-portrait-edit" aria-hidden="true">✎</span>`
+             <span class="dh-portrait-edit" aria-hidden="true">${uiIcon('edit')}</span>`
           : `<svg class="dh-portrait-ph" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 20.5c.6-4.2 3.7-6.5 7.5-6.5s6.9 2.3 7.5 6.5"/></svg>
              <span class="dh-portrait-lbl">Portrait</span>
              <span class="dh-portrait-add">＋ Photo</span>`}
@@ -162,9 +163,9 @@ export async function render(main, params) {
       <span class="dh-sp"></span>
       <button class="btn ghost small" id="rest-short" title="${esc(t('restShortTitle'))}">${t('restShortBtn')}</button>
       <button class="btn ghost small" id="rest-long" title="${esc(t('restLongTitle'))}">${t('restLongBtn')}</button>
-      <button class="btn ghost small" id="btn-export" title="${esc(t('exportTitle'))}">⬆</button>
-      <button class="btn ghost small" id="btn-import" title="${esc(t('importTitle'))}">⬇</button>
-      <button class="btn danger small" id="btn-delete" title="${esc(t('deleteTitle'))}">🗑</button>
+      <button class="btn ghost small" id="btn-export" title="${esc(t('exportTitle'))}">${uiIcon('upload')}</button>
+      <button class="btn ghost small" id="btn-import" title="${esc(t('importTitle'))}">${uiIcon('download')}</button>
+      <button class="btn danger small" id="btn-delete" title="${esc(t('deleteTitle'))}">${uiIcon('trash')}</button>
       <input type="file" id="file-import" accept=".json,application/json,text/plain" style="display:none">
     </div>
 
@@ -302,8 +303,8 @@ export async function render(main, params) {
           ${c.experiences.map((e, i) => `
           <div class="dh-exprow">
             <input class="dh-exp-name" data-ef="${i}:name" value="${esc(e.name)}" placeholder="Expérience ${i + 1}…">
-            <input type="number" class="dh-ribbon" data-ef="${i}:mod" value="${e.mod}" min="-9" max="9" title="Modificateur — 🎲 pour l'ajouter à un jet">
-            <button class="dh-exp-roll" data-eroll="${i}" title="Utiliser cette Expérience (dépense 1 Espoir)">🎲</button>
+            <input type="number" class="dh-ribbon" data-ef="${i}:mod" value="${e.mod}" min="-9" max="9" title="Modificateur — cliquez le dé pour l'ajouter à un jet">
+            <button class="dh-exp-roll" data-eroll="${i}" title="Utiliser cette Expérience (dépense 1 Espoir)">${uiIcon('dice')}</button>
           </div>`).join('')}
         </section>
 
@@ -356,19 +357,19 @@ export async function render(main, params) {
               <span class="dha-toggles">
                 <button class="dha-tbtn ${ui.atkAdv ? 'on' : ''}" id="dha-adv" title="Appliquer Avantage (+1d6) aux attaques rapides">${t('sheetAdv')}</button>
                 <button class="dha-tbtn ${ui.atkDis ? 'on' : ''}" id="dha-dis" title="Appliquer Désavantage (−1d6) aux attaques rapides">${t('sheetDisadv')}</button>
-                <button class="dha-tbtn crit ${ui.atkCrit ? 'on' : ''}" id="dha-crit" title="Dégâts critiques : max des dés (Maîtrise × faces) + jet normal + bonus fixe">💥 Critique</button>
+                <button class="dha-tbtn crit ${ui.atkCrit ? 'on' : ''}" id="dha-crit" title="Dégâts critiques : max des dés (Maîtrise × faces) + jet normal + bonus fixe">${uiIcon('crit')} Critique</button>
               </span>
             </div>
             ${activeBf ? (() => {
               const bfSpec = calcDamageSpec(c.proficiency, activeBf.dmgDice, activeBf.dmgBonus, { crit: ui.atkCrit });
-              const bfLabel = ui.atkCrit ? `💥 ${bfSpec.critMax}+${bfSpec.normalNotation}` : bfSpec.normalNotation;
+              const bfLabel = ui.atkCrit ? `${uiIcon('crit')} ${bfSpec.critMax}+${bfSpec.normalNotation}` : bfSpec.normalNotation;
               return `
             <div class="dh-bf-banner">
-              <span>🐾 <b>Forme bestiale : ${esc(activeBf.fr)}</b> (${T.traits[activeBf.trait] || activeBf.trait} +${activeBf.traitBonus}, Évasion +${activeBf.evasionBonus}${activeBf.advantages?.length ? ` · Avantages : ${esc(activeBf.advantages.join(', '))}` : ''})</span>
+              <span>${uiIcon('paw')} <b>Forme bestiale : ${esc(activeBf.fr)}</b> (${T.traits[activeBf.trait] || activeBf.trait} +${activeBf.traitBonus}, Évasion +${activeBf.evasionBonus}${activeBf.advantages?.length ? ` · Avantages : ${esc(activeBf.advantages.join(', '))}` : ''})</span>
               <button class="btn ghost small" id="bf-exit-fast">${t('quit')}</button>
             </div>
             <div class="dha-row">
-              <span class="dha-icon" title="Forme bestiale">🐾</span>
+              <span class="dha-icon" title="Forme bestiale">${uiIcon('paw')}</span>
               <span class="dha-name">
                 <b>${esc(activeBf.fr)} (naturel)</b>
                 <small>${T.traits[activeBf.trait] || ''} · ${esc(L(activeBf.range))}</small>
@@ -382,9 +383,9 @@ export async function render(main, params) {
               const wStats = resolveWeaponCombatStats(c, w, { weapons, armors, equipMods, effTrait, activeBf });
               const mod = wStats.totalAtkMod;
               const spec = calcDamageSpec(c.proficiency, w.dice, wStats.totalDmgBonus, { crit: ui.atkCrit });
-              const dmgLabel = ui.atkCrit ? `💥 ${spec.critMax}+${spec.normalNotation}` : spec.normalNotation;
+              const dmgLabel = ui.atkCrit ? `${uiIcon('crit')} ${spec.critMax}+${spec.normalNotation}` : esc(spec.normalNotation);
               return `<div class="dha-row">
-                <span class="dha-icon" title="${w.dmgType === 'mag' ? 'Magique' : 'Physique'}">${w.dmgType === 'mag' ? '✦' : '⚔'}</span>
+                <span class="dha-icon" title="${w.dmgType === 'mag' ? 'Magique' : 'Physique'}">${w.dmgType === 'mag' ? uiIcon('magic') : uiIcon('crossedSwords')}</span>
                 <span class="dha-name">
                   <b>${esc(w.name || 'Arme')}</b>
                   <small>${T.traits[w.trait] || ''} · ${w.hands === 'two' ? t('sheet2Hands') : t('sheet1Hand')} · ${esc(L(w.range || ''))}</small>
@@ -392,22 +393,22 @@ export async function render(main, params) {
                 </span>
                 <span class="dha-range">${esc(L(w.range || '—'))}</span>
                 <button class="dha-btn atk" data-dha-atk="${esc(w.uid)}" title="Jet de Dualité + ${esc(T.traits[w.trait] || '')}${wStats.atkBonus ? ` (${signed(wStats.atkBonus)} arme)` : ''}">${signed(mod)}</button>
-                <button class="dha-btn dmg" data-dha-dmg="${esc(w.uid)}" title="${ui.atkCrit ? `Dégâts critiques : ${spec.critMax} + ${spec.normalNotation}` : `Dégâts : ${spec.qty} × ${esc(w.dice)}${spec.flatBonus ? ' ' + fmtBonus(spec.flatBonus) : ''}`}">${esc(dmgLabel)}</button>
+                <button class="dha-btn dmg" data-dha-dmg="${esc(w.uid)}" title="${ui.atkCrit ? `Dégâts critiques : ${spec.critMax} + ${spec.normalNotation}` : `Dégâts : ${spec.qty} × ${esc(w.dice)}${spec.flatBonus ? ' ' + fmtBonus(spec.flatBonus) : ''}`}">${dmgLabel}</button>
               </div>`;
             }).join('') || (!activeBf ? '<div class="dh-help">' + t('sheetEquipHint') + '</div>' : '')}
             ${c.companion && compStats ? (() => {
               const compSpec = calcDamageSpec(compStats.diceCount, compStats.dice, compStats.dmgBonus, { crit: ui.atkCrit });
-              const compLabel = ui.atkCrit ? `💥 ${compSpec.critMax}+${compSpec.normalNotation}` : compSpec.normalNotation;
+              const compLabel = ui.atkCrit ? `${uiIcon('crit')} ${compSpec.critMax}+${compSpec.normalNotation}` : esc(compSpec.normalNotation);
               return `
             <div class="dha-row">
-              <span class="dha-icon" title="${t('sheetCompanion')}">🐺</span>
+              <span class="dha-icon" title="${t('sheetCompanion')}">${uiIcon('wolf')}</span>
               <span class="dha-name">
                 <b>${esc(c.companion.name || 'Compagnon')}</b>
                 <small>${esc(c.companion.attackName || t('sheetAttack'))} · ${esc(L(compStats.range))} · Éva ${esc(compStats.evasion)}</small>
               </span>
               <span class="dha-range">${esc(L(compStats.range))}</span>
               <button class="dha-btn atk" data-comp-atk title="Jet d'attaque du compagnon (Instinct)">${signed(effTrait('instinct'))}</button>
-              <button class="dha-btn dmg" data-comp-dmg title="${ui.atkCrit ? `Dégâts critiques : ${compSpec.critMax} + ${compSpec.normalNotation}` : 'Dégâts du compagnon'}">${esc(compLabel)}</button>
+              <button class="dha-btn dmg" data-comp-dmg title="${ui.atkCrit ? `Dégâts critiques : ${compSpec.critMax} + ${compSpec.normalNotation}` : 'Dégâts du compagnon'}">${compLabel}</button>
             </div>`;
             })() : ''}
           </div>
@@ -512,7 +513,7 @@ export async function render(main, params) {
               <span class="ii-name" title="${esc(fullDesc)}">${esc(it.name)}${isConsumable ? ' <span class="tag" style="margin-left:4px">' + t('sheetConsumable') + '</span>' : ''}</span>
               ${fullDesc ? `<span class="ii-desc" title="${esc(fullDesc)}">${esc(fullDesc)}</span>` : ''}
               <div class="ii-actions">
-                ${isConsumable ? `<button class="btn small ghost" data-use-inv="${i}" title="${esc(t('useItemTitle'))}">${t('useItem')}</button>` : ''}
+                ${isConsumable ? `<button class="btn small btn-use-item" data-use-inv="${i}" title="${esc(t('useItemTitle'))}">${uiIcon('potion')} ${t('useItem')}</button>` : ''}
                 <div class="ii-qty">
                   <button class="qbtn" data-qty="${i}:-1">−</button>
                   <span class="qval">${it.qty ?? 1}</span>
@@ -609,7 +610,7 @@ function weaponCardHTML(w, i, c, ctx = {}) {
         </select></label>
       ${(() => {
         const wSpec = calcDamageSpec(c.proficiency, w.dice, wStats.totalDmgBonus, { crit: ui.atkCrit });
-        return `<button class="btn small dh-wdmg" data-wroll="${i}" title="${ui.atkCrit ? esc(t('sheetCritDmgTitle', { formula: `${wSpec.critMax} + ${wSpec.normalNotation}` })) : esc(t('sheetRollDmgTitle', { formula: `${wSpec.qty} × ${w.dice}${wSpec.flatBonus ? ' ' + fmtBonus(wSpec.flatBonus) : ''}` }))}">${ui.atkCrit ? `💥 ${wSpec.critMax}+${wSpec.normalNotation}` : `🎲 ${wSpec.normalNotation}`}</button>`;
+        return `<button class="btn small dh-wdmg" data-wroll="${i}" title="${ui.atkCrit ? esc(t('sheetCritDmgTitle', { formula: `${wSpec.critMax} + ${wSpec.normalNotation}` })) : esc(t('sheetRollDmgTitle', { formula: `${wSpec.qty} × ${w.dice}${wSpec.flatBonus ? ' ' + fmtBonus(wSpec.flatBonus) : ''}` }))}">${ui.atkCrit ? `${uiIcon('crit')} ${wSpec.critMax}+${wSpec.normalNotation}` : `${uiIcon('dice')} ${wSpec.normalNotation}`}</button>`;
       })()}
     </div>
     <label class="dh-fl"><span>${t('sheetFeature')}</span><input data-wf="${i}:feature" value="${esc(w.feature)}" placeholder="${t('sheetFeatureWeapon')}"></label>
@@ -1163,11 +1164,11 @@ function bindAll(root, c, ctx) {
     if (s.length < 2) { sug.innerHTML = ''; return; }
     /* recherche unifiée : objets généraux + armes + armures du compendium */
     const itemHits = ctx.generalItems.filter(g => (g.fr + ' ' + g.en + ' ' + (g.descFr || '')).toLowerCase().includes(s)).slice(0, 6)
-      .map(g => ({ kind: 'item', itemType: g.type, id: g.id, fr: g.fr, icon: g.type === 'consumable' ? '🧪' : '🎁', sub: `${g.type === 'consumable' ? 'Consommable' : 'Butin'}${g.rarity ? ' · ' + g.rarity : ''}${g.campaign ? ' · ' + (CAMPAIGN_LABELS[g.campaign] || g.campaign) : ''}`, desc: g.descFr || g.descEn || '' }));
+      .map(g => ({ kind: 'item', itemType: g.type, id: g.id, fr: g.fr, icon: uiIcon(g.type === 'consumable' ? 'potion' : 'loot'), sub: `${g.type === 'consumable' ? 'Consommable' : 'Butin'}${g.rarity ? ' · ' + g.rarity : ''}${g.campaign ? ' · ' + (CAMPAIGN_LABELS[g.campaign] || g.campaign) : ''}`, desc: g.descFr || g.descEn || '' }));
     const weaponHits = ctx.weapons.filter(w => (w.fr + ' ' + w.en + ' ' + (w.desc || '')).toLowerCase().includes(s)).slice(0, 4)
-      .map(w => ({ kind: 'weapon', id: w.id, fr: w.fr, icon: '⚔', sub: `${T.traits[w.trait] || ''} · ${L(w.range)} · ${w.dice}${fmtBonus(w.dmgBonus)}${w.burden === 'twoHanded' ? ' · 2 mains' : ''}${w.campaign ? ' · ' + (CAMPAIGN_LABELS[w.campaign] || w.campaign) : ''}`, desc: w.desc || '' }));
+      .map(w => ({ kind: 'weapon', id: w.id, fr: w.fr, icon: uiIcon('crossedSwords'), sub: `${T.traits[w.trait] || ''} · ${L(w.range)} · ${w.dice}${fmtBonus(w.dmgBonus)}${w.burden === 'twoHanded' ? ' · 2 mains' : ''}${w.campaign ? ' · ' + (CAMPAIGN_LABELS[w.campaign] || w.campaign) : ''}`, desc: w.desc || '' }));
     const armorHits = ctx.armors.filter(a => (a.fr + ' ' + (a.en || '') + ' ' + (a.desc || '')).toLowerCase().includes(s)).slice(0, 4)
-      .map(a => ({ kind: 'armor', id: a.id, fr: a.fr, icon: '🛡', sub: `Armure · Score ${a.armorScore} · Seuils ${a.major}/${a.severe}${a.heavy ? ' · Lourd' : ''}${a.campaign ? ' · ' + (CAMPAIGN_LABELS[a.campaign] || a.campaign) : ''}`, desc: a.desc || '' }));
+      .map(a => ({ kind: 'armor', id: a.id, fr: a.fr, icon: uiIcon('shield'), sub: `Armure · Score ${a.armorScore} · Seuils ${a.major}/${a.severe}${a.heavy ? ' · Lourd' : ''}${a.campaign ? ' · ' + (CAMPAIGN_LABELS[a.campaign] || a.campaign) : ''}`, desc: a.desc || '' }));
     const hits = [...itemHits, ...weaponHits, ...armorHits].slice(0, 12);
     sug.innerHTML = hits.map(g => `
       <button class="inv-sug" data-add-id="${g.id}" data-add-kind="${g.kind}">
@@ -1264,7 +1265,7 @@ function openRoller(c, preset = {}, ctx = null) {
       </select>
       <select id="dhr-exp">
         <option value="">${t('sheetPickExp')}</option>
-        ${expList.map(x => `<option value="${x.key}" ${!x.companion && preset.expIdx === x.i ? 'selected' : ''}>${x.companion ? `🐾 ${esc(c.companion?.name || 'Compagnon')} ·` : '✦'} ${esc(x.e.name)} (${signed(x.e.mod)})</option>`).join('')}
+        ${expList.map(x => `<option value="${x.key}" ${!x.companion && preset.expIdx === x.i ? 'selected' : ''}>${x.companion ? `${esc(c.companion?.name || 'Compagnon')} ·` : '✦'} ${esc(x.e.name)} (${signed(x.e.mod)})</option>`).join('')}
       </select>
     </div>
     <label class="dhr-hopespend"><input type="checkbox" id="dhr-spend" checked> Dépenser 1 Espoir pour l'Expérience</label>
@@ -1309,7 +1310,7 @@ function openRoller(c, preset = {}, ctx = null) {
       const exp = pickedExp.companion ? c.companion?.experiences?.[pickedExp.i] : c.experiences[pickedExp.i];
       if (exp) {
         mod += (exp.mod || 0) + (pickedExp.companion ? compExpBonus : 0);
-        parts.push(`${pickedExp.companion ? '🐾' : '✦'} ${exp.name}`);
+        parts.push(`${pickedExp.companion ? `${c.companion?.name || 'Compagnon'} :` : '✦'} ${exp.name}`);
       }
     }
     const label = parts.length ? parts.join(' + ') : "Jet d'action";
@@ -1412,25 +1413,25 @@ function openDeathMoveModal(c, onDone) {
   back.addEventListener('click', (e) => { if (e.target === back) back.remove(); });
 
   sheet.innerHTML = `
-    <h3>💀 Mouvement de mort — ${esc(c.name || 'Personnage')}</h3>
+    <h3>${uiIcon('skull')} Mouvement de mort — ${esc(c.name || 'Personnage')}</h3>
     <div class="ms-meta">${t('sheetDeathChoices')}</div>
     <div style="display:flex;flex-direction:column;gap:.55rem;margin:.8rem 0">
       <button class="inv-sug" id="dm-avoid" style="text-align:left">
-        <span class="is-type">🛡️</span>
+        <span class="is-type">${uiIcon('shield')}</span>
         <span class="is-body">
           <span class="is-name">${t('sheetAvoidDeath')}</span>
           <span class="is-sub">Vous sombrez dans l'inconscience. Lancez le dé d'Espoir (1d12) : si résultat ≤ Niveau (${c.level}), vous gagnez 1 Cicatrice (losange d'Espoir condamné).</span>
         </span>
       </button>
       <button class="inv-sug" id="dm-risk" style="text-align:left">
-        <span class="is-type">🎲</span>
+        <span class="is-type">${uiIcon('dice')}</span>
         <span class="is-body">
           <span class="is-name">Tout risquer</span>
           <span class="is-sub">Lancez les Dés de Dualité : sur un Double (Critique), tous vos PV et Stress sont restaurés ! Si Espoir &gt; Peur, vous effacez un total de PV et/ou de Stress égal au dé d'Espoir ; sinon vous mourez.</span>
         </span>
       </button>
       <button class="inv-sug" id="dm-blaze" style="text-align:left">
-        <span class="is-type">🔥</span>
+        <span class="is-type">${uiIcon('flame')}</span>
         <span class="is-body">
           <span class="is-name">${t('sheetLastStand')}</span>
           <span class="is-sub">Une ultime action héroïque devient automatiquement un Succès Critique, puis votre personnage franchit le voile de la mort.</span>
@@ -1444,7 +1445,7 @@ function openDeathMoveModal(c, onDone) {
     c.conditions = Array.from(new Set([...(c.conditions || []), 'Baroud d’honneur']));
     saveChar(c);
     back.remove();
-    toast('🔥 Baroud d’honneur ! Action Critique automatique, puis repos éternel.');
+    toast('Baroud d’honneur ! Action Critique automatique, puis repos éternel.');
     onDone();
   });
   $('#dm-avoid', sheet).addEventListener('click', async () => {
@@ -1492,7 +1493,7 @@ function askRiskSplit(c, amount, onDone) {
   back.addEventListener('click', (e) => { if (e.target === back) back.remove(); });
 
   sheet.innerHTML = `
-    <h3>🎲 ${esc(t('sheetRiskSplitTitle', { n: amount }))}</h3>
+    <h3>${uiIcon('dice')} ${esc(t('sheetRiskSplitTitle', { n: amount }))}</h3>
     <div class="ms-meta">${esc(t('sheetRiskSplitHint', { n: amount }))}</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:.6rem;margin:.8rem 0">
       <div class="field" style="margin:0"><label>${t('sheetHpCleared')}</label><input type="number" id="risk-hp" value="${amount}" min="0" max="${amount}"></div>
@@ -1558,7 +1559,7 @@ function openRestModal(c, mode, onDone) {
   let pcCount = Math.max(1, Math.min(10, parseInt(getState().encounter?.pcCount, 10) || 4));
 
   sheet.innerHTML = `
-    <h3>${isLong ? `🌙 ${t('restLongBtn')}` : `⛺ ${t('restShortBtn')}`} — ${t('restDowntimeTitle')}</h3>
+    <h3>${isLong ? `${uiIcon('moon')} ${t('restLongBtn')}` : `${uiIcon('camp')} ${t('restShortBtn')}`} — ${t('restDowntimeTitle')}</h3>
     <div class="ms-meta">${isLong
       ? esc(t('restLongIntro'))
       : esc(t('restShortIntro', { tier, count: c.shortRestsSinceLong || 0 }))}</div>
@@ -1937,19 +1938,19 @@ function openInventoryCatalog(c, ctx, onDone) {
   const allEntries = [
     ...ctx.generalItems.map(g => ({
       kind: 'item', itemType: g.type, id: g.id, fr: g.fr, en: g.en || '',
-      icon: g.type === 'consumable' ? '🧪' : '🎁',
+      icon: uiIcon(g.type === 'consumable' ? 'potion' : 'loot'),
       sub: `${g.type === 'consumable' ? 'Consommable' : 'Butin'}${g.rarity ? ' · ' + g.rarity : ''}${g.campaign ? ' · ' + (CAMPAIGN_LABELS[g.campaign] || g.campaign) : ''}`,
       desc: g.descFr || g.descEn || '',
     })),
     ...ctx.weapons.map(w => ({
       kind: 'weapon', itemType: 'weapon', id: w.id, fr: w.fr, en: w.en || '',
-      icon: '⚔',
+      icon: uiIcon('crossedSwords'),
       sub: `Arme P${w.tier} · ${T.traits[w.trait] || ''} · ${L(w.range)} · ${w.dice}${fmtBonus(w.dmgBonus)} · ${w.burden === 'twoHanded' ? '2 mains' : '1 main'}${w.campaign ? ' · ' + (CAMPAIGN_LABELS[w.campaign] || w.campaign) : ''}`,
       desc: w.desc || '',
     })),
     ...ctx.armors.map(a => ({
       kind: 'armor', itemType: 'armor', id: a.id, fr: a.fr, en: a.en || '',
-      icon: '🛡',
+      icon: uiIcon('shield'),
       sub: `Armure P${a.tier} · Score ${a.armorScore} · Seuils ${a.major}/${a.severe}${a.heavy ? ' · Lourd' : ''}${a.campaign ? ' · ' + (CAMPAIGN_LABELS[a.campaign] || a.campaign) : ''}`,
       desc: a.desc || '',
     })),
@@ -1963,10 +1964,10 @@ function openInventoryCatalog(c, ctx, onDone) {
     </div>
     <div class="filter-row" id="cat-tabs" style="margin:.45rem 0">
       <button class="filter-chip active" data-cat="all">Tous</button>
-      <button class="filter-chip" data-cat="loot">🎁 Butin</button>
-      <button class="filter-chip" data-cat="consumable">${t('sheetConsumables')}</button>
-      <button class="filter-chip" data-cat="weapon">⚔ Armes</button>
-      <button class="filter-chip" data-cat="armor">🛡 Armures</button>
+      <button class="filter-chip" data-cat="loot">${uiIcon('loot')} Butin</button>
+      <button class="filter-chip" data-cat="consumable">${uiIcon('potion')} ${t('sheetConsumables')}</button>
+      <button class="filter-chip" data-cat="weapon">${uiIcon('crossedSwords')} Armes</button>
+      <button class="filter-chip" data-cat="armor">${uiIcon('shield')} Armures</button>
     </div>
     <div id="cat-count" class="page-sub" style="margin:0 0 .4rem;font-size:.75rem"></div>
     <div id="cat-list" class="wp-list"></div>
@@ -2061,7 +2062,7 @@ async function tabCards(body, c, ctx) {
     } else {
       if (cost.hope) actions.push(`<button class="btn ghost small" data-fx-hope="${cost.hope}">${esc(t('sheetActivate', { cost: t(cost.hope > 1 ? 'sheetHopeMany' : 'sheetHopeOne', { n: cost.hope }) }))}</button>`);
       if (cost.stress) actions.push(`<button class="btn ghost small" data-fx-stress="${cost.stress}">${esc(t('sheetMarkStress', { n: cost.stress }))}</button>`);
-      if (cost.dice) actions.push(`<button class="btn ghost small" data-fx-dice="${esc(cost.dice)}" data-fx-name="${esc(card.fr)}" title="Lancer ${esc(cost.dice)}">🎲 ${esc(cost.dice)}</button>`);
+      if (cost.dice) actions.push(`<button class="btn ghost small" data-fx-dice="${esc(cost.dice)}" data-fx-name="${esc(card.fr)}" title="Lancer ${esc(cost.dice)}">${uiIcon('dice')} ${esc(cost.dice)}</button>`);
       actions.push(`<button class="btn ghost small" data-toggle-hand="${esc(dc.cardId)}">${t('sheetToVault')}</button>`);
     }
     if (!permVault) {
@@ -2075,7 +2076,7 @@ async function tabCards(body, c, ctx) {
       <div class="dc-head">
         <span class="dc-lvl">${card.level}</span>
         <span class="dc-name">${esc(card.fr)}</span>
-        <span class="dc-domain"><img src="assets/icons/domain-card/${card.domain}.svg" alt="">${esc(dom.fr)}</span>
+        <span class="dc-domain">${domainIcon(card.domain)}${esc(dom.fr)}</span>
         <span class="dc-type">${T.cardType[card.type]}</span>
         <span class="dc-recall">⟲ ${card.recall}</span>
         ${metaCtrls}
@@ -2188,7 +2189,7 @@ function featureCardHTML(f, source, rank, c) {
   const actions = [];
   if (cost.hope) actions.push(`<button class="btn ghost small" data-fx-hope="${cost.hope}">Activer (${cost.hope === 1 ? '1 Espoir' : `${cost.hope} Espoirs`})</button>`);
   if (cost.stress) actions.push(`<button class="btn ghost small" data-fx-stress="${cost.stress}">Marquer ${cost.stress === 1 ? '1 Stress' : `${cost.stress} Stress`}</button>`);
-  if (cost.dice) actions.push(`<button class="btn ghost small" data-fx-dice="${cost.dice}" title="Lancer ${cost.dice}">🎲 ${cost.dice}</button>`);
+  if (cost.dice) actions.push(`<button class="btn ghost small" data-fx-dice="${cost.dice}" title="Lancer ${cost.dice}">${uiIcon('dice')} ${cost.dice}</button>`);
   const useBtn = cost.perRest
     ? `<button class="dc-use-btn ${isUsed ? 'used' : ''}" data-use-key="${esc(useKey)}">${cost.perLong ? '1×/long repos' : '1×/repos'}</button>`
     : '';
@@ -2528,7 +2529,7 @@ function tabFeatures(body, c, ctx) {
         features: chosenFeats,
       };
       saveChar(c);
-      toast(`🐾 Transformation : ${c.beastform.fr} active !`);
+      toast(`Transformation : ${c.beastform.fr} active !`);
       render(ctx.main, ctx.params);
       return;
     }
@@ -2544,7 +2545,7 @@ function tabFeatures(body, c, ctx) {
     const baseBf = baseId ? beastforms.find(x => x.id === baseId) : null;
     c.beastform = baseBf ? { id: bf.id, fr: `${bf.fr} (${baseBf.fr})`, baseId: baseBf.id } : { id: bf.id, fr: bf.fr };
     saveChar(c);
-    toast(`🐾 Transformation : ${c.beastform.fr} active !`);
+    toast(`Transformation : ${c.beastform.fr} active !`);
     render(ctx.main, ctx.params);
   });
 

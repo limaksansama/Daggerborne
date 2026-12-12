@@ -5,6 +5,7 @@ import {
   importFullBackupFromText, openPasteJsonModal, getStorageInfo, exportBackupPayload, MAX_BACKUP_IMPORT_BYTES,
 } from '../core.js';
 import { t, getLang } from '../i18n.js';
+import { uiIcon } from '../icons.js';
 
 export async function render(main, params) {
   main.classList.remove('wide');
@@ -22,10 +23,10 @@ export async function render(main, params) {
         <b>${info.chars}</b> personnage(s), <b>${info.rolls}</b> jet(s), <b>${info.kb} Ko</b> utilisés.
       </p>
       <div style="display:flex;gap:.55rem;flex-wrap:wrap">
-        <button class="btn small" id="exp-all">⬆ Exporter tout (JSON)</button>
-        <button class="btn ghost small" id="imp-all">⬇ Importer sauvegarde (fichier)</button>
+        <button class="btn small" id="exp-all">${uiIcon('upload')} Exporter tout (JSON)</button>
+        <button class="btn ghost small" id="imp-all">${uiIcon('download')} Importer sauvegarde (fichier)</button>
         <button class="btn ghost small" id="imp-replace">${t('setReplace')}</button>
-        <button class="btn ghost small" id="imp-paste">📋 Coller une sauvegarde</button>
+        <button class="btn ghost small" id="imp-paste">${uiIcon('clipboard')} Coller une sauvegarde</button>
         <button class="btn ghost small" id="wipe">${t('settingsClearRolls')}</button>
         <button class="btn danger small" id="wipe-all">Tout effacer</button>
       </div>
@@ -77,7 +78,7 @@ export async function render(main, params) {
     </div>
     <div class="license-box">
       <b>Attribution officielle — DPCGL 2.0</b><br>
-      <span style="font-size:.8rem;color:var(--text-dim);line-height:1.6;display:inline-block;margin-top:.3rem">This product includes materials from the Daggerheart System Reference Document 2.0, © 2026 Critical Role, LLC. under the terms of the Darrington Press Community Gaming (DPCGL) License. More information can be found at <a href="https://www.daggerheart.com" style="color:var(--golden)" target="_blank" rel="noopener noreferrer">https://www.daggerheart.com</a> and <a href="https://darringtonpress.com/license/" style="color:var(--golden)" target="_blank" rel="noopener noreferrer">https://darringtonpress.com/license/</a>. This content has been translated into French and adapted for an interactive digital character sheet.</span>
+      <span style="font-size:.8rem;color:var(--text-dim);line-height:1.6;display:inline-block;margin-top:.3rem">This product includes materials from the Daggerheart System Reference Document 2.0, © 2026 Critical Role, LLC. under the terms of the Darrington Press Community Gaming (DPCGL) License. More information can be found at <a href="https://www.daggerheart.com" style="color:var(--golden)" target="_blank" rel="noopener noreferrer">https://www.daggerheart.com</a> and <a href="https://darringtonpress.com/license/" style="color:var(--golden)" target="_blank" rel="noopener noreferrer">https://darringtonpress.com/license/</a>. This content has been translated into French and adapted for an interactive digital character sheet, including official SRD 2.0 domain icons.</span>
     </div>
     <div class="license-box">
       <div class="license-logo-row">

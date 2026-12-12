@@ -1,6 +1,7 @@
 /* Home view */
 import { $, $$, el, esc, go, T, data, getState, toast } from '../core.js';
 import { t, isEN } from '../i18n.js';
+import { uiIcon } from '../icons.js';
 
 export async function render(main, params) {
   const st = getState();
@@ -25,7 +26,7 @@ export async function render(main, params) {
     <div class="section-title">${t('homeYourChars')}</div>
     <div class="choice-grid" id="char-grid"></div>` : `
     <div class="empty">
-      <div class="e-icon">🗡️</div>
+      <div class="e-icon">${uiIcon('weapon')}</div>
       <div class="e-title">${t('noCharacter')}</div>
       <div class="e-sub">${t('homeEmptySub')}</div>
     </div>`}

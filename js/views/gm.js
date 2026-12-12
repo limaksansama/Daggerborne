@@ -9,6 +9,7 @@ import { ADVERSARY_POINT_COST, calcEncounterBudget, calcEncounterSpent, formatAt
 import { rollDice } from '../dice3d.js';
 
 import { t, getLang } from '../i18n.js';
+import { uiIcon } from '../icons.js';
 let gmUi = { tab: 'fear', tier: null, type: null, q: '', envTier: null, envQ: '' };
 const openEncDetails = new Set();
 let gmSeq = 0;
@@ -37,12 +38,12 @@ export async function render(main, params) {
 
     <div class="filter-row" id="gm-tabs" style="margin:.8rem 0">
       ${[
-        ['fear', t('gmTabFear')],
-        ['encounter', encTabLabel(st.encounter?.active?.length || 0)],
-        ['bestiary', t('gmTabBestiary')],
-        ['environments', t('gmTabEnvironments')],
-        ['rules', t('gmTabRules')],
-      ].map(([id, label]) => `<button class="filter-chip ${gmUi.tab === id ? 'active' : ''}" data-gmtab="${id}">${label}</button>`).join('')}
+        ['fear', 'hourglass', t('gmTabFear')],
+        ['encounter', 'crossedSwords', encTabLabel(st.encounter?.active?.length || 0)],
+        ['bestiary', 'skull', t('gmTabBestiary')],
+        ['environments', 'tree', t('gmTabEnvironments')],
+        ['rules', 'rules', t('gmTabRules')],
+      ].map(([id, icon, label]) => `<button class="filter-chip ${gmUi.tab === id ? 'active' : ''}" data-gmtab="${id}">${uiIcon(icon)} ${label}</button>`).join('')}
     </div>
     <div id="gm-body"></div>
   </div>`;
@@ -111,7 +112,7 @@ async function drawFear(main, st) {
           <path class="hex-inner" d="${HEX_IN}"/>
         </svg></button>`;
       if (i === 11) {
-        html += `<span class="fear-cap-sep" title="${esc(t('gmFearRecMax'))}" aria-hidden="true"><span>12</span></span>`;
+        html += `<span class="fear-cap-sep" title="${esc(t('gmFearRecMax'))}" aria-hidden="true">${t('gmFearMax12')}</span>`;
       }
     }
     pool.innerHTML = html;
@@ -240,7 +241,7 @@ async function drawEncounter(body, main, st, seq = gmSeq) {
     <div class="section-title">${esc(t('gmActiveAdv', { n: enc.active.length }))}</div>
     <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:.8rem">
       <button class="btn small" id="enc-pick-adv">${t('gmAddFromBestiary')}</button>
-      <button class="btn ghost small" id="enc-add-custom">${t('gmQuickAdv')}</button>
+      <button class="btn ghost small" id="enc-add-custom">${uiIcon('edit')} ${t('gmQuickAdv')}</button>
       ${enc.active.length ? `<button class="btn danger small" id="enc-clear">${t('gmClearScene')}</button>` : ''}
     </div>
     <div id="enc-list"></div>`;
@@ -256,8 +257,8 @@ async function drawEncounter(body, main, st, seq = gmSeq) {
       const atkHasDice = inst.atkDamage && /\d*d\d+/i.test(String(inst.atkDamage));
       const atkBadge = inst.atkDamage
         ? (atkHasDice
-            ? `<button class="btn ghost small" data-enc-dmg="${esc(inst.uid)}" title="Lancer les dégâts (${esc(inst.atkDamage)})">🎲 ${esc(inst.atkDamage)}</button>`
-            : `<span class="tag" style="align-self:center">⚔ ${esc(inst.atkDamage)} (fixe)</span>`)
+            ? `<button class="btn ghost small" data-enc-dmg="${esc(inst.uid)}" title="Lancer les dégâts (${esc(inst.atkDamage)})">${uiIcon('dice')} ${esc(inst.atkDamage)}</button>`
+            : `<span class="tag" style="align-self:center">${uiIcon('crossedSwords')} ${esc(inst.atkDamage)} (fixe)</span>`)
         : '';
       const atkFmt = formatAtkBonus(inst.atkBonus);
       const safeUid = esc(inst.uid);
@@ -270,7 +271,7 @@ async function drawEncounter(body, main, st, seq = gmSeq) {
             <div class="ms-meta" style="margin-top:.2rem">${t('gmDiffShort')} ${esc(inst.difficulty ?? '—')} · ${t('cmpThresholds')} ${esc(inst.major ?? '—')}/${esc(inst.severe ?? '—')}${atkFmt ? ` · ${t('gmAtkShort')} ${esc(atkFmt)}` : ''}</div>
           </div>
           <div style="display:flex;gap:.35rem;flex-wrap:wrap">
-            ${atkFmt ? `<button class="btn small" data-enc-atk="${safeUid}" title="${t('gmAtkRoll20')}">⚔ ${t('gmAtkShort')} ${esc(atkFmt)}</button>` : ''}
+            ${atkFmt ? `<button class="btn small" data-enc-atk="${safeUid}" title="${t('gmAtkRoll20')}">${uiIcon('crossedSwords')} ${t('gmAtkShort')} ${esc(atkFmt)}</button>` : ''}
             ${atkBadge}
             <button class="icon-btn" style="width:32px;height:32px" data-enc-del="${safeUid}" title="Retirer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
           </div>
@@ -524,7 +525,7 @@ async function drawBestiary(body, main, seq = gmSeq) {
         <summary><b>${esc(getLang() === 'en' ? a.en : (a.fr || a.en))}</b> <span class="tag">${esc(typeLabel(a.type))}</span> <span class="ms-meta" style="display:inline">${T.tiers[a.tier]} · ${t('gmDiffShort')} ${a.difficulty ?? '—'} · ${t('hitPoints')} ${a.hp ?? '—'} · ${t('stress')} ${a.stress ?? '—'}</span></summary>
         <div style="display:flex;gap:.5rem;margin-bottom:.55rem;flex-wrap:wrap">
           <button class="btn small" data-add-enc="${a.id}">${t('gmAddEnc')}</button>
-          ${atkFmt ? `<button class="btn ghost small" data-adv-atk="${a.id}">🎲 ${t('gmAtkShort')} ${esc(atkFmt)}</button>` : ''}
+          ${atkFmt ? `<button class="btn ghost small" data-adv-atk="${a.id}">${uiIcon('dice')} ${t('gmAtkShort')} ${esc(atkFmt)}</button>` : ''}
         </div>
         <div class="statblock">
           <div class="sb-row"><span class="sb-k">${t('hitPoints')}</span><span class="sb-v">${a.hp ?? '—'}</span><span class="sb-k">${t('stress')}</span><span class="sb-v">${a.stress ?? '—'}</span><span class="sb-k">${t('cmpThresholds')}</span><span class="sb-v">${a.major ?? '—'} / ${a.severe ?? '—'}</span>${a.horde ? `<span class="sb-k">${t('gmHorde')}</span><span class="sb-v">${a.horde}/${t('hitPoints')}</span>` : ''}</div>
@@ -543,7 +544,11 @@ async function drawBestiary(body, main, seq = gmSeq) {
       if (a) {
         addAdversaryToEncounter(a);
         const encTab = $('[data-gmtab="encounter"]', main);
-        if (encTab) encTab.textContent = encTabLabel(getState().encounter.active.length);
+        if (encTab) {
+          const textNode = Array.from(encTab.childNodes).find(n => n.nodeType === 3 && n.textContent.trim());
+          if (textNode) textNode.textContent = ' ' + encTabLabel(getState().encounter.active.length);
+          else encTab.innerHTML = `${uiIcon('crossedSwords')} ${encTabLabel(getState().encounter.active.length)}`;
+        }
       }
     }));
     $$('[data-adv-atk]', advList).forEach(b => b.addEventListener('click', () => {

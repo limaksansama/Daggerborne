@@ -68,7 +68,7 @@
 .dh-class-top {
   font-family: var(--font-title); font-weight: 800; font-size: .92rem;
   color: var(--golden); letter-spacing: .05em; text-transform: uppercase;
-  text-align: center; line-height: 1.15;
+  text-align: center; line-height: 1.24; padding-top: .08em;
 }
 .dh-lv-shield {
   width: 64px; height: 74px; display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -277,9 +277,11 @@
 .dh-exprow:last-child { margin-bottom: 0; }
 .dh-exp-name {
   flex: 1; min-width: 0;
-  background: none; border: none; border-bottom: 1px solid var(--border); outline: none;
-  color: var(--text); font-size: .86rem; padding: .3rem .1rem;
+  background: var(--panel-3); border: 1.5px solid var(--border-input, #695c48); border-radius: 8px;
+  outline: none; color: var(--text); font-size: .86rem; padding: .4rem .55rem;
+  transition: border-color .15s, box-shadow .15s;
 }
+.dh-exp-name:focus { border-color: var(--golden); box-shadow: 0 0 0 2px rgba(243,194,103,.18); }
 .dh-exp-name::placeholder { color: var(--text-faint); }
 .dh-ribbon {
   width: 44px; flex: none; text-align: center; padding: .3rem 0;
@@ -291,6 +293,7 @@
 .dh-exp-roll {
   width: 34px; height: 32px; flex: none; border-radius: 8px; font-size: .9rem;
   border: 1px solid var(--border); background: var(--panel-3); color: var(--text);
+  display: inline-flex; align-items: center; justify-content: center;
 }
 
 /* ===== Or : 3 paliers — pastilles creuses, dorées quand .on ===== */
@@ -332,8 +335,8 @@
 
 /* ===== Aptitude de classe : grande zone ===== */
 .dh-cf textarea {
-  width: 100%; min-height: 110px; resize: vertical;
-  background: var(--panel); border: 1.5px solid var(--border-input, #695c48); border-radius: 10px;
+  width: 100%; min-height: 110px; resize: none;
+  background: var(--panel-3); border: 1.5px solid var(--border-input, #695c48); border-radius: 10px;
   color: var(--text); font-size: .84rem; line-height: 1.55; padding: .55rem .65rem; outline: none;
 }
 .dh-cf textarea:focus { border-color: var(--golden); box-shadow: 0 0 0 2px rgba(243,194,103,.18); }
@@ -677,7 +680,7 @@
 /* Feature d'Espoir : texte complet lisible (multi-lignes, pas de troncature) */
 .dh-fl-hope { width: 100%; }
 .dh-fl-hope textarea {
-  width: 100%; min-height: 96px; resize: vertical;
+  width: 100%; min-height: 96px; resize: none;
   background: var(--panel-3); border: 1.5px solid var(--border-input, #695c48); border-radius: 8px;
   color: var(--text); font-size: .8rem; font-weight: 500; line-height: 1.55;
   padding: .45rem .55rem; outline: none; white-space: pre-wrap; overflow-wrap: break-word;

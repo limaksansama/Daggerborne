@@ -3,20 +3,21 @@ import { $, $$, el, esc, go, T, data, toast, getChar, saveChar, getState, addToH
 import { formatAtkBonus, calcMaxLoadout, isPermanentVaultCard } from '../rules.js';
 
 import { t, getLang } from '../i18n.js';
+import { domainIcon, uiIcon } from '../icons.js';
 /* fonction (et non constante) : les libellés doivent suivre la langue courante,
    même si le module a été chargé avant un changement de langue. */
 const TABS = () => [
-  { id: 'cards', label: t('sheetDomainCards'), icon: '🃏' },
-  { id: 'items', label: 'Objets', icon: '🎁' },
-  { id: 'classes', label: 'Classes', icon: '⚔' },
-  { id: 'ancestries', label: 'Ascendances', icon: '🧬' },
-  { id: 'communities', label: 'Communautés', icon: '🏘' },
-  { id: 'beastforms', label: 'Formes bestiales', icon: '🐾' },
-  { id: 'weapons', label: 'Armes', icon: '🗡' },
-  { id: 'armors', label: 'Armures', icon: '🛡' },
-  { id: 'adversaries', label: 'Adversaires', icon: '💀' },
-  { id: 'environments', label: 'Environnements', icon: '🌳' },
-  { id: 'transformations', label: 'Transformations', icon: '🐺' },
+  { id: 'cards', label: t('sheetDomainCards'), icon: uiIcon('cards') },
+  { id: 'items', label: 'Objets', icon: uiIcon('loot') },
+  { id: 'classes', label: 'Classes', icon: uiIcon('classes') },
+  { id: 'ancestries', label: 'Ascendances', icon: uiIcon('ancestry') },
+  { id: 'communities', label: 'Communautés', icon: uiIcon('community') },
+  { id: 'beastforms', label: 'Formes bestiales', icon: uiIcon('beastform') },
+  { id: 'weapons', label: 'Armes', icon: uiIcon('weapon') },
+  { id: 'armors', label: 'Armures', icon: uiIcon('armor') },
+  { id: 'adversaries', label: 'Adversaires', icon: uiIcon('adversaries') },
+  { id: 'environments', label: 'Environnements', icon: uiIcon('environments') },
+  { id: 'transformations', label: 'Transformations', icon: uiIcon('transformation') },
 ];
 let ui = { tab: 'cards', q: '', domain: null, tier: null, itemType: null };
 let advShown = 60; /* pagination des adversaires : 60 par lot, plus de limite cachée */
@@ -29,24 +30,35 @@ const fmtBonus = (b) => {
 
 /* ============ CARTES « CODEX » ============ */
 const CODEX_KINDS = new Set(['card', 'class', 'ancestry', 'community', 'transformation']);
-const CODEX_ICONS = { domain: '❖', class: '⚔', ancestry: '✦', community: '⌂', transformation: '☾' };
+const CODEX_ICONS = {
+  domain: uiIcon('cards'),
+  class: uiIcon('classes'),
+  ancestry: uiIcon('ancestry'),
+  community: uiIcon('community'),
+  transformation: uiIcon('transformation'),
+};
 
-function codexEmblem({ icons = [], monogram = '', glyph = '✦' }) {
+function codexEmblem({ domains = [], icons = [], monogram = '', glyph = uiIcon('ancestry') }) {
+  if (domains.length) {
+    return `<div class="cc-emblem cc-emblem-icons">${domains.map(d => domainIcon(d)).join('')}</div>`;
+  }
   if (icons.length) {
     return `<div class="cc-emblem cc-emblem-icons">${icons.map(src => `<img src="${esc(src)}" alt="">`).join('')}</div>`;
   }
-  return `<div class="cc-emblem cc-emblem-letter"><b>${esc(monogram)}</b><span>${esc(glyph)}</span></div>`;
+  return `<div class="cc-emblem cc-emblem-letter"><b>${esc(monogram)}</b><span>${glyph}</span></div>`;
 }
 
 function codexStats(stats) {
   return `<div class="cc-stats">${stats.map(([label, value]) => `<div class="cc-stat"><span>${esc(label)}</span><b>${esc(String(value))}</b></div>`).join('')}</div>`;
 }
 
-function codexCard({ kind, kicker, title, subtitle = '', stats = [], body = '', footLeft = 'SRD 2.0', footRight = 'Daggerborne', fan = false, icons = [], monogram = '', glyph = CODEX_ICONS[kind] || '✦', badge = '' }) {
-  const emblem = codexEmblem({ icons, monogram, glyph });
-  const ribbon = icons.length
-    ? `<span class="cc-ribbon-icons">${icons.map(src => `<img src="${esc(src)}" alt="">`).join('')}</span>`
-    : `<span class="cc-ribbon-glyph">${esc(glyph)}</span>`;
+function codexCard({ kind, kicker, title, subtitle = '', stats = [], body = '', footLeft = 'SRD 2.0', footRight = 'Daggerborne', fan = false, domains = [], icons = [], monogram = '', glyph = CODEX_ICONS[kind] || uiIcon('ancestry'), badge = '' }) {
+  const emblem = codexEmblem({ domains, icons, monogram, glyph });
+  const ribbon = domains.length
+    ? `<span class="cc-ribbon-icons">${domains.map(d => domainIcon(d)).join('')}</span>`
+    : icons.length
+      ? `<span class="cc-ribbon-icons">${icons.map(src => `<img src="${esc(src)}" alt="">`).join('')}</span>`
+      : `<span class="cc-ribbon-glyph">${glyph}</span>`;
   return `<section class="dh-codex-card" data-kind="${kind}">
     <div class="cc-frame">
       <span class="cc-fleur tl" aria-hidden="true"></span>
@@ -64,7 +76,7 @@ function codexCard({ kind, kicker, title, subtitle = '', stats = [], body = '', 
           ${fan ? '<span class="cc-fan">Hope &amp; Fear</span>' : ''}
         </div>
       </div>
-      <div class="cc-divider" aria-hidden="true"><span>✦</span></div>
+      <div class="cc-divider" aria-hidden="true"><span>${uiIcon('ancestry')}</span></div>
       <div class="cc-content">
         ${stats.length ? codexStats(stats) : ''}
         <div class="cc-body">${body}</div>
@@ -80,9 +92,11 @@ function codexFeature(name, desc) {
 
 function codexTile(item) {
   const emblem = codexEmblem(item);
-  const ribbon = item.icons?.length
-    ? `<span class="ct-ribbon-icons">${item.icons.map(src => `<img src="${esc(src)}" alt="">`).join('')}</span>`
-    : esc(item.glyph || CODEX_ICONS[item.kind] || '✦');
+  const ribbon = item.domains?.length
+    ? `<span class="ct-ribbon-icons">${item.domains.map(d => domainIcon(d)).join('')}</span>`
+    : item.icons?.length
+      ? `<span class="ct-ribbon-icons">${item.icons.map(src => `<img src="${esc(src)}" alt="">`).join('')}</span>`
+      : (item.glyph || CODEX_ICONS[item.kind] || uiIcon('ancestry'));
   const btn = el(`<button class="codex-tile" data-kind="${item.kind}">
     <span class="ct-art">
       <span class="ct-halo" aria-hidden="true"></span>
@@ -140,13 +154,13 @@ async function drawSubfilters(main, seq) {
     if (!$('#subfilters', main) || !sf.isConnected || seq !== renderSeq) return;
     sf.appendChild(el(`<button class="filter-chip ${ui.domain === null ? 'active' : ''}" data-dom="">Tous</button>`));
     for (const [k, d] of Object.entries(domains)) {
-      sf.appendChild(el(`<button class="filter-chip ${ui.domain === k ? 'active' : ''}" data-dom="${k}"><img src="assets/icons/domain-card/${k}.svg" alt="">${esc(d.fr)}</button>`));
+      sf.appendChild(el(`<button class="filter-chip ${ui.domain === k ? 'active' : ''}" data-dom="${k}">${domainIcon(k)}${esc(d.fr)}</button>`));
     }
   } else if (ui.tab === 'items') {
     const types = [
       [null, 'Tous les objets'],
-      ['loot', '🎁 Butin'],
-      ['consumable', t('sheetConsumables')],
+      ['loot', `${uiIcon('loot')} Butin`],
+      ['consumable', `${uiIcon('potion')} ${t('sheetConsumables')}`],
     ];
     for (const [v, label] of types) {
       sf.appendChild(el(`<button class="filter-chip ${ui.itemType === v ? 'active' : ''}" data-itype="${v || ''}">${label}</button>`));
@@ -191,7 +205,7 @@ async function listResults(main, seq = renderSeq) {
       mk({
         key: c.id, type: 'card', raw: c, name: c.fr,
         sub: `${domains[c.domain].fr} · Niveau ${c.level} · ${T.cardType[c.type]} · Rappel ${c.recall}`,
-        icon: `<img src="assets/icons/domain-card/${c.domain}.svg" alt="">`,
+        icon: domainIcon(c.domain),
         fanTag: c.fan ? '<span class="tag fan">H&F</span>' : '',
       });
     }
@@ -206,7 +220,7 @@ async function listResults(main, seq = renderSeq) {
       mk({
         key: i.id, type: 'item', raw: i, name: i.fr,
         sub: `${i.type === 'consumable' ? 'Consommable' : 'Butin'}${i.rarity ? ' · ' + i.rarity : ''}${i.campaign ? ' · ' + (CAMPAIGN_LABELS[i.campaign] || i.campaign) : ''}${i.fan ? ' · supplément Hope & Fear' : ''}`,
-        icon: i.type === 'consumable' ? '🧪' : '🎁',
+        icon: uiIcon(i.type === 'consumable' ? 'potion' : 'loot'),
         fanTag: i.fan ? '<span class="tag fan">H&F</span>' : '',
       });
     }
@@ -221,7 +235,7 @@ async function listResults(main, seq = renderSeq) {
     for (const c of list) {
       grid.appendChild(codexTile({
         kind: 'class', kicker: 'Classe', name: c.fr,
-        icons: c.domains.map(d => `assets/icons/domain-card/${d}.svg`), glyph: '⚔',
+        domains: c.domains, glyph: uiIcon('classes'),
         sub: `${c.domains.map(d => domains[d]?.fr || d).join(' · ')} · PV ${c.hp} · Évasion ${c.evasion}`,
         fan: c.fan, foot: `${c.features.length} ${t('sheetFeatures').toLowerCase()}`,
         onClick: () => showDetail(main, c, 'class'),
@@ -237,7 +251,7 @@ async function listResults(main, seq = renderSeq) {
     for (const a of f) {
       grid.appendChild(codexTile({
         kind: 'ancestry', kicker: 'Ascendance', name: a.fr,
-        monogram: a.fr.slice(0, 1), glyph: '✦',
+        monogram: a.fr.slice(0, 1), glyph: uiIcon('ancestry'),
         sub: a.abilities.map(x => x.fr).join(' · '), fan: a.fan, foot: `${a.abilities.length} ${t('cmpAbilities').toLowerCase()}`,
         onClick: () => showDetail(main, a, 'ancestry'),
       }));
@@ -252,7 +266,7 @@ async function listResults(main, seq = renderSeq) {
     for (const c of f) {
       grid.appendChild(codexTile({
         kind: 'community', kicker: 'Communauté', name: c.fr,
-        monogram: c.fr.slice(0, 1), glyph: '⌂',
+        monogram: c.fr.slice(0, 1), glyph: uiIcon('community'),
         sub: c.ability ? c.ability.fr : '', fan: c.fan, foot: 'SRD 2.0',
         onClick: () => showDetail(main, c, 'community'),
       }));
@@ -265,7 +279,7 @@ async function listResults(main, seq = renderSeq) {
     for (const w of f.sort((a, b) => a.tier - b.tier || a.fr.localeCompare(b.fr, 'fr'))) {
       mk({
         key: w.id, type: 'weapon', raw: w, name: w.fr,
-        sub: `${T.tiers[w.tier]} · ${w.secondary ? 'Secondaire' : 'Principale'} · ${T.traits[w.trait] || ''} · ${w.range} · ${w.dice}${fmtBonus(w.dmgBonus)} ${w.dmgType}${w.desc ? ' · ' + w.desc : ''}`,
+        sub: `${T.tiers[w.tier]} · ${w.secondary ? 'Secondaire' : 'Principale'} · ${T.traits[w.trait] || ''} · ${w.range} · ${w.dice}${fmtBonus(w.dmgBonus)} ${w.dmgType === 'mag' ? t('sheetMagic') : t('sheetPhysical')}${w.desc ? ' · ' + w.desc : ''}`,
         fanTag: w.campaign ? `<span class="tag">${esc(CAMPAIGN_LABELS[w.campaign] || w.campaign)}</span>` : '',
       });
     }
@@ -305,7 +319,7 @@ async function listResults(main, seq = renderSeq) {
       const traitTxt = b.trait === 'variable' ? 'Trait variable' : `${T.traits[b.trait] || b.trait} +${b.traitBonus}`;
       const dmgTxt = b.dmgDice === 'variable' ? `Dé +${b.dmgBonus}` : `${b.dmgDice}${fmtBonus(b.dmgBonus)}`;
       mk({
-        key: b.id, type: 'beastform', raw: b, name: b.fr, icon: '🐾',
+        key: b.id, type: 'beastform', raw: b, name: b.fr, icon: uiIcon('paw'),
         sub: `${T.tiers[b.tier]} · ${traitTxt} · Évasion +${b.evasionBonus} · ${b.range} ${dmgTxt} · ${b.examples}`,
       });
     }
@@ -327,7 +341,7 @@ async function listResults(main, seq = renderSeq) {
     for (const tr of f.sort((a, b) => a.fr.localeCompare(b.fr, 'fr'))) {
       grid.appendChild(codexTile({
         kind: 'transformation', kicker: 'Transformation', name: tr.fr,
-        monogram: tr.fr.slice(0, 1), glyph: '☾',
+        monogram: tr.fr.slice(0, 1), glyph: uiIcon('transformation'),
         sub: `${tr.features.length} ${t('sheetFeatures').toLowerCase()} · ${tr.questions.length} ${t('cmpIdentityQuestions').toLowerCase()}`,
         foot: 'SRD 2.0', onClick: () => showDetail(main, tr, 'transformation'),
       }));
@@ -354,7 +368,7 @@ async function showDetail(main, raw, type) {
       title: raw.fr,
       subtitle: `${T.cardType[raw.type]} · Niveau ${raw.level}`,
       stats: [[t('cmpRecall'), raw.recall]],
-      icons: [`assets/icons/domain-card/${raw.domain}.svg`], glyph: '❖', badge: raw.level,
+      domains: [raw.domain], glyph: uiIcon('cards'), badge: raw.level,
       body: `<p class="cc-lead">${esc(raw.desc)}</p>`,
       footLeft: raw.fan ? 'Hope & Fear' : 'SRD 2.0',
       footRight: domainName,
@@ -369,9 +383,9 @@ async function showDetail(main, raw, type) {
       title: raw.fr,
       subtitle: `${getLang() === 'en' ? '' : raw.en + ' · '}${domainTxt}`,
       stats: [['PV', raw.hp], [t('sheetEvasion'), raw.evasion]],
-      icons: raw.domains.map(d => `assets/icons/domain-card/${d}.svg`), glyph: '⚔',
+      domains: raw.domains, glyph: uiIcon('classes'),
       body: `<p class="cc-lead">${esc(raw.desc)}</p>
-        <div class="cc-callout"><b>✦ ${esc(raw.hopeAbility)} <span>(${getLang() === 'en' ? '3 Hope' : '3 Espoirs'})</span></b><p>${esc(raw.hopeDesc)}</p></div>
+        <div class="cc-callout"><b>${uiIcon('magic')} ${esc(raw.hopeAbility)} <span>(${getLang() === 'en' ? '3 Hope' : '3 Espoirs'})</span></b><p>${esc(raw.hopeDesc)}</p></div>
         <div class="cc-section">${t('sheetFeatures')}</div>
         ${raw.features.map(f => codexFeature(f.name, f.desc)).join('')}`,
       footLeft: 'SRD 2.0', footRight: 'Daggerborne', fan: !!raw.fan,
@@ -382,7 +396,7 @@ async function showDetail(main, raw, type) {
       kicker: 'Ascendance',
       title: raw.fr,
       subtitle: getLang() === 'en' ? '' : raw.en,
-      monogram: raw.fr.slice(0, 1), glyph: '✦',
+      monogram: raw.fr.slice(0, 1), glyph: uiIcon('ancestry'),
       body: `<p class="cc-lead">${esc(raw.desc)}</p><div class="cc-section">${t('cmpAbilities')}</div>${raw.abilities.map(a => codexFeature(a.fr, a.desc)).join('')}`,
       footLeft: 'SRD 2.0', footRight: 'Daggerborne', fan: !!raw.fan,
     });
@@ -392,7 +406,7 @@ async function showDetail(main, raw, type) {
       kicker: 'Communauté',
       title: raw.fr,
       subtitle: getLang() === 'en' ? '' : raw.en,
-      monogram: raw.fr.slice(0, 1), glyph: '⌂',
+      monogram: raw.fr.slice(0, 1), glyph: uiIcon('community'),
       body: `<p class="cc-lead">${esc(raw.desc)}</p>${raw.ability ? `<div class="cc-callout"><b>${esc(raw.ability.fr)}</b><p>${esc(raw.ability.desc)}</p></div>` : ''}`,
       footLeft: 'SRD 2.0', footRight: 'Daggerborne', fan: !!raw.fan,
     });
@@ -442,7 +456,7 @@ async function showDetail(main, raw, type) {
   } else if (type === 'beastform') {
     const b = raw;
     const traitTxt = b.trait === 'variable' ? 'Trait de la forme choisie' : `${T.traits[b.trait] || b.trait} +${b.traitBonus}`;
-    const dmgTxt = b.dmgDice === 'variable' ? `Dé amélioré +${b.dmgBonus}` : `${b.dmgDice}${fmtBonus(b.dmgBonus)} phy`;
+    const dmgTxt = b.dmgDice === 'variable' ? `Dé amélioré +${b.dmgBonus}` : `${b.dmgDice}${fmtBonus(b.dmgBonus)} ${t('sheetPhysical')}`;
     inner = `
       <h3>${esc(b.fr)}${getLang() === 'en' ? '' : ` <span class="ms-meta" style="display:inline">(${esc(b.en)})</span>`}</h3>
       <div class="ms-meta">Forme bestiale · ${T.tiers[b.tier]} · ${esc(b.examples)}</div>
@@ -473,7 +487,7 @@ async function showDetail(main, raw, type) {
       kicker: 'Transformation',
       title: tr.fr,
       subtitle: getLang() === 'en' ? '' : tr.en,
-      monogram: tr.fr.slice(0, 1), glyph: '☾',
+      monogram: tr.fr.slice(0, 1), glyph: uiIcon('transformation'),
       body: `<p class="cc-lead">${esc(tr.desc)}</p>
         <div class="cc-section">${t('sheetFeatures')}</div>
         ${tr.features.map(f => codexFeature(f.name, f.desc)).join('')}

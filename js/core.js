@@ -5,6 +5,7 @@ export const MAX_CHAR_IMPORT_BYTES = 2 * 1024 * 1024;
 export const MAX_BACKUP_IMPORT_BYTES = 10 * 1024 * 1024;
 
 import { t, getLang, T } from './i18n.js';
+import { uiIcon } from './icons.js';
 // ---------- tiny helpers ----------
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -587,9 +588,9 @@ export function exportJsonFile(filename, dataObj, title = 'Export JSON') {
         : 'Si le téléchargement ne démarre pas automatiquement sur votre tablette ou mobile, utilisez Partager ou Copier ci-dessous.'}
     </p>
     <div style="display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:.8rem">
-      ${canShareApi ? `<button class="btn" id="exp-share">📤 ${t('coreShare')}</button>` : ''}
-      <button class="btn ${canShareApi ? 'ghost' : ''}" id="exp-copy">📋 ${t('coreCopyJson')}</button>
-      <button class="btn ghost" id="exp-dl">💾 ${t('coreDownload')}</button>
+      ${canShareApi ? `<button class="btn" id="exp-share">${uiIcon('upload')} ${t('coreShare')}</button>` : ''}
+      <button class="btn ${canShareApi ? 'ghost' : ''}" id="exp-copy">${uiIcon('clipboard')} ${t('coreCopyJson')}</button>
+      <button class="btn ghost" id="exp-dl">${uiIcon('download')} ${t('coreDownload')}</button>
     </div>
     <details style="margin-top:.2rem">
       <summary style="cursor:pointer;font-size:.78rem;color:var(--text-faint)">Afficher le JSON brut</summary>

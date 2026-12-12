@@ -2,6 +2,7 @@
 import { $, $$, el, esc, go, T, data, toast, confirmModal, uid, newCharacter, saveChar, getState, setState } from '../core.js';
 
 import { t, getLang } from '../i18n.js';
+import { domainIcon, uiIcon } from '../icons.js';
 import { openCodexDetail } from './compendium.js';
 import { unlockedSubclassFeatures, hasAncestryAbility, isPermanentVaultCard } from '../rules.js';
 /* fonction (et non constante) : les titres doivent suivre la langue courante */
@@ -18,22 +19,32 @@ const STEPS = () => [
 ];
 
 const MODS = [2, 1, 1, 0, 0, -1];
-const WIZ_GLYPHS = { class: '⚔', subclass: '✧', ancestry: '✦', community: '⌂' };
+const WIZ_GLYPHS = {
+  class: uiIcon('classes'),
+  subclass: uiIcon('magic'),
+  ancestry: uiIcon('ancestry'),
+  community: uiIcon('community'),
+};
 
-function wizEmblem({ icons = [], monogram = '', glyph = '✦' }) {
+function wizEmblem({ domains = [], icons = [], monogram = '', glyph = uiIcon('ancestry') }) {
+  if (domains.length) {
+    return `<span class="cc-emblem cc-emblem-icons">${domains.map(d => domainIcon(d)).join('')}</span>`;
+  }
   if (icons.length) {
     return `<span class="cc-emblem cc-emblem-icons">${icons.map(src => `<img src="${esc(src)}" alt="">`).join('')}</span>`;
   }
-  return `<span class="cc-emblem cc-emblem-letter"><b>${esc(monogram)}</b><span>${esc(glyph)}</span></span>`;
+  return `<span class="cc-emblem cc-emblem-letter"><b>${esc(monogram)}</b><span>${glyph}</span></span>`;
 }
 
 /* Carte de sélection de l'assistant : même silhouette que le compendium,
    avec la fiche complète accessible sous la carte. */
-function wizChoice({ kind, kicker, name, sub = '', info = '', fan = false, foot = 'SRD 2.0', icons = [], monogram = '', glyph = WIZ_GLYPHS[kind] || '✦', selected = false, onClick, detail }) {
-  const emblem = wizEmblem({ icons, monogram, glyph });
-  const ribbon = icons.length
-    ? `<span class="ct-ribbon-icons">${icons.map(src => `<img src="${esc(src)}" alt="">`).join('')}</span>`
-    : esc(glyph);
+function wizChoice({ kind, kicker, name, sub = '', info = '', fan = false, foot = 'SRD 2.0', domains = [], icons = [], monogram = '', glyph = WIZ_GLYPHS[kind] || uiIcon('ancestry'), selected = false, onClick, detail }) {
+  const emblem = wizEmblem({ domains, icons, monogram, glyph });
+  const ribbon = domains.length
+    ? `<span class="ct-ribbon-icons">${domains.map(d => domainIcon(d)).join('')}</span>`
+    : icons.length
+      ? `<span class="ct-ribbon-icons">${icons.map(src => `<img src="${esc(src)}" alt="">`).join('')}</span>`
+      : glyph;
   const wrap = el(`<div class="choice-wrap">
     <button class="choice codex-tile codex-choice ${selected ? 'selected' : ''}" data-kind="${kind}">
       <span class="ct-art">
@@ -186,7 +197,7 @@ async function stepClass(body) {
     const domNames = c.domains.map(d => domains[d].fr).join(' · ');
     grid.appendChild(wizChoice({
       kind: 'class', kicker: 'Classe', name: c.fr,
-      icons: c.domains.map(d => `assets/icons/domain-card/${d}.svg`), glyph: '⚔',
+      domains: c.domains, glyph: uiIcon('classes'),
       sub: `${domNames} · PV ${c.hp} · Évasion ${c.evasion}`,
       info: c.desc, fan: c.fan,
       foot: `${c.features.length} ${t('sheetFeatures').toLowerCase()}`,
@@ -213,7 +224,7 @@ async function stepSubclass(body) {
   for (const s of subs) {
     grid.appendChild(wizChoice({
       kind: 'subclass', kicker: t('sheetSubclass'), name: s.fr,
-      monogram: s.fr.slice(0, 1), glyph: '✧',
+      monogram: s.fr.slice(0, 1), glyph: uiIcon('magic'),
       sub: s.spellcastTrait ? `Incantation : ${T.traits[s.spellcastTrait] || '—'}` : '',
       info: s.desc,
       foot: `${s.features.length} ${t('sheetFeatures').toLowerCase()}`,
@@ -301,7 +312,7 @@ async function stepAncestry(body) {
       : wiz.mixedAncestry && wiz.ancestry2Id === a.id ? ' · Lignée 2' : '';
     grid.appendChild(wizChoice({
       kind: 'ancestry', kicker: `Ascendance${line}`, name: a.fr,
-      monogram: a.fr.slice(0, 1), glyph: '✦',
+      monogram: a.fr.slice(0, 1), glyph: uiIcon('ancestry'),
       sub: a.abilities.map(x => x.fr).join(' · '),
       info: a.desc, fan: a.fan,
       foot: `${a.abilities.length} ${t('cmpAbilities').toLowerCase()}`,
@@ -336,7 +347,7 @@ async function stepCommunity(body) {
   for (const c of sorted) {
     grid.appendChild(wizChoice({
       kind: 'community', kicker: 'Communauté', name: c.fr,
-      monogram: c.fr.slice(0, 1), glyph: '⌂',
+      monogram: c.fr.slice(0, 1), glyph: uiIcon('community'),
       sub: c.ability ? c.ability.fr : '',
       info: c.desc, fan: c.fan, foot: 'SRD 2.0',
       selected: wiz.communityId === c.id,
@@ -364,7 +375,7 @@ async function stepTraits(body) {
       ${MODS.map(m => `<span class="chip ${used.filter(u => u === m).length >= MODS.filter(x => x === m).length ? 'used' : ''}">${m > 0 ? '+' + m : m}</span>`).join('')}
     </div>
     <div id="traits"></div>
-    <div style="margin-top:1rem"><button class="btn ghost small" id="suggest">⚡ Utiliser les traits suggérés (${esc(cl.fr)})</button></div>`;
+    <div style="margin-top:1rem"><button class="btn ghost small" id="suggest">${uiIcon('bolt')} Utiliser les traits suggérés (${esc(cl.fr)})</button></div>`;
 
   const wrap = $('#traits', body);
   for (const t of traits) {
@@ -441,11 +452,11 @@ async function stepEquipment(body) {
     <p class="page-sub" style="margin-bottom:.7rem">En plus de votre torche, 15 m de corde et fournitures de base, choisissez votre potion de départ :</p>
     <div class="choice-grid" id="pgrid">
       <button class="choice ${wiz.startingPotion !== 'stamina' ? 'selected' : ''}" data-pot="health">
-        <div class="ch-head"><span class="ch-name">🧪 Potion de santé mineure</span></div>
+        <div class="ch-head"><span class="ch-name">${uiIcon('potion')} Potion de santé mineure</span></div>
         <div class="ch-desc">Consommable — Effacez 1d4 PV.</div>
       </button>
       <button class="choice ${wiz.startingPotion === 'stamina' ? 'selected' : ''}" data-pot="stamina">
-        <div class="ch-head"><span class="ch-name">🧪 Potion de résilience mineure</span></div>
+        <div class="ch-head"><span class="ch-name">${uiIcon('potion')} Potion de résilience mineure</span></div>
         <div class="ch-desc">Consommable — Effacez 1d4 Stress.</div>
       </button>
     </div>`;
@@ -478,7 +489,7 @@ async function stepEquipment(body) {
       <div class="ch-stats">
         <span class="stat-chip">${T.traits[w.trait] || '—'}</span>
         <span class="stat-chip">Portée <b>${esc(w.range)}</b></span>
-        <span class="stat-chip">Dégâts <b>${w.dice}${fmtB(w.dmgBonus)}</b> ${w.dmgType === 'mag' ? 'mag' : 'phy'}</span>
+        <span class="stat-chip">Dégâts <b>${w.dice}${fmtB(w.dmgBonus)}</b> ${w.dmgType === 'mag' ? t('sheetMagic') : t('sheetPhysical')}</span>
       </div>
       ${w.desc ? `<div class="ch-desc" style="font-size:.76rem">${esc(w.desc)}</div>` : ''}
     </button>`);
@@ -497,7 +508,7 @@ async function stepEquipment(body) {
       <div class="ch-head"><span class="ch-name">${esc(w.fr)}</span>${w.campaign ? `<span class="tag">${esc(CAMPAIGN_TAGS[w.campaign] || w.campaign)}</span>` : ''}</div>
       <div class="ch-stats">
         <span class="stat-chip">${T.traits[w.trait] || '—'}</span>
-        <span class="stat-chip"><b>${w.dice}${fmtB(w.dmgBonus)}</b> ${w.dmgType === 'mag' ? 'mag' : 'phy'}</span>
+        <span class="stat-chip"><b>${w.dice}${fmtB(w.dmgBonus)}</b> ${w.dmgType === 'mag' ? t('sheetMagic') : t('sheetPhysical')}</span>
       </div>
       ${w.desc ? `<div class="ch-desc" style="font-size:.76rem">${esc(w.desc)}</div>` : ''}
     </button>`);
@@ -543,7 +554,7 @@ async function stepCards(body) {
     const sel = wiz.cardIds.includes(c.id);
     const btn = el(`<button class="choice ${sel ? 'selected' : ''}" data-id="${c.id}">
       <div class="ch-head">
-        <img src="assets/icons/domain-card/${c.domain}.svg" alt="" style="width:22px;height:22px">
+        ${domainIcon(c.domain)}
         <span class="ch-name">${esc(c.fr)}</span>
         ${c.fan ? '<span class="tag fan">' + t('sheetTradAm') + '</span>' : ''}
       </div>
