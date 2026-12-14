@@ -48,11 +48,11 @@ export async function render(main, params) {
       </div>
       <div class="roll-result" id="roll-result"></div>
       <div class="roll-controls">
-        ${st.characters.length ? `<select id="roll-char" style="grid-column:1/-1;background:var(--panel-3);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:.55rem .6rem;font-weight:700">
+        ${st.characters.length ? `<select id="roll-char" style="grid-column:1/-1;width:100%;min-width:0;max-width:100%;background:var(--panel-3);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:.55rem .6rem;font-weight:700">
           <option value="">${esc(charOptNone)}</option>
           ${st.characters.map(ch => `<option value="${esc(ch.id)}" ${ui.charId === ch.id ? 'selected' : ''}>${esc(ch.name || t('unnamed'))}${ch.level ? ` (${t('level')} ${ch.level})` : ''}</option>`).join('')}
         </select>` : ''}
-        ${c ? `<select id="roll-trait" style="grid-column:1/-1;background:var(--panel-3);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:.6rem;font-weight:700">
+        ${c ? `<select id="roll-trait" style="grid-column:1/-1;width:100%;min-width:0;max-width:100%;background:var(--panel-3);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:.6rem;font-weight:700">
           <option value="">${t('traitNone')}</option>
           ${Object.entries(T.traits).map(([k, v]) => `<option value="${esc(k)}" ${ui.trait === k ? 'selected' : ''}>${esc(v)} ${effTraits[k] > 0 ? '+' : ''}${esc(effTraits[k])}</option>`).join('')}
           ${c.experiences.map((e, i) => ({ e, i })).filter(x => x.e.name && x.e.name.trim()).map(x => `<option value="exp${x.i}" ${ui.trait === `exp${x.i}` ? 'selected' : ''}>✦ ${esc(x.e.name)} (+${esc(x.e.mod)} · −1 ${t('hope')})</option>`).join('')}

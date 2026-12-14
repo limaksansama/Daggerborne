@@ -1568,7 +1568,7 @@ function openRestModal(c, mode, onDone) {
     <div style="display:flex;flex-direction:column;gap:.4rem;margin:.35rem 0 .7rem" id="rest-moves">
       ${moves.map(m => `
       <div class="dhr-hopespend" style="align-items:center;justify-content:space-between;gap:.6rem;margin:0;padding:.45rem .55rem;border:1px solid var(--border);border-radius:8px;background:var(--panel-3)">
-        <span style="flex:1"><b>${esc(m.label)}</b><br><small style="color:var(--text-faint)">${esc(m.desc)}</small></span>
+        <span style="flex:1;min-width:0"><b>${esc(m.label)}</b><br><small style="color:var(--text-faint)">${esc(m.desc)}</small></span>
         <span class="ii-qty" style="flex-shrink:0">
           <button type="button" class="qbtn" data-rmove-dec="${m.id}" ${counts[m.id] <= 0 ? 'disabled' : ''}>−</button>
           <span class="qval" data-rmove-val="${m.id}">${counts[m.id]}</span>
@@ -2345,11 +2345,11 @@ function tabFeatures(body, c, ctx) {
         ${(activeBf.features || []).map(f => featureCardHTML(f, 'Forme bestiale', null, c)).join('')}
       ` : '<div class="rl-sub" style="margin-bottom:.45rem">' + t('sheetBeastformHint') + '</div>'}
       <div style="display:flex;gap:.45rem;flex-wrap:wrap;margin-top:.55rem;align-items:center">
-        <select id="bf-pick" style="flex:1;min-width:190px;background:var(--panel-3);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:.4rem .5rem;font-size:.8rem">
+        <select id="bf-pick" style="flex:1 1 200px;min-width:0;max-width:100%;width:100%;background:var(--panel-3);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:.4rem .5rem;font-size:.8rem">
           <option value="">${t('sheetPickBeastform')}</option>
           ${availBf.map(b => `<option value="${b.id}" ${c.beastform?.id === b.id ? 'selected' : ''}>${bfOptLabel(b)}</option>`).join('')}
         </select>
-        <select id="bf-base" style="flex:1;min-width:190px;background:var(--panel-3);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:.4rem .5rem;font-size:.8rem;display:${isVarPicked && !isHybridPicked ? '' : 'none'}">
+        <select id="bf-base" style="flex:1 1 200px;min-width:0;max-width:100%;width:100%;background:var(--panel-3);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:.4rem .5rem;font-size:.8rem;display:${isVarPicked && !isHybridPicked ? '' : 'none'}">
           <option value="">${t('sheetBaseBeastform', { tier: pickedMeta?.tier >= 4 ? '1–2' : '1' })}</option>
           ${baseCandidates(pickedMeta?.tier >= 4 ? 2 : 1).map(b => `<option value="${b.id}" ${c.beastform?.baseId === b.id ? 'selected' : ''}>P${b.tier} · ${esc(b.fr)} (${T.traits[b.trait]} +${b.traitBonus}, ${b.dmgDice}${fmtBonus(b.dmgBonus)})</option>`).join('')}
         </select>
@@ -2379,7 +2379,7 @@ function tabFeatures(body, c, ctx) {
         ${Array.from({ length: cs.stressMax }, (_, i) => `<button class="dh-box stress ${i < (c.companion.stress?.current || 0) ? 'on' : ''}" data-comp-st="${i}"></button>`).join('')}
         <button class="btn ghost small" id="comp-add-st">${t('sheetPlusSlot')}</button>
       </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:.45rem">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:.45rem">
         ${(c.companion.experiences || []).map((ex, i) => `
           <div class="dh-exprow" style="margin:0">
             <input class="dh-exp-name" data-comp-exp="${i}:name" value="${esc(ex.name || '')}" placeholder="Expérience compagnon">

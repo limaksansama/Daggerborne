@@ -259,7 +259,7 @@ async function stepAncestry(body) {
   </div>
   ${wiz.mixedAncestry ? `
   <div class="card" style="margin-bottom:.9rem">
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:.7rem">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:.7rem">
       <div class="field" style="margin:0"><label>1re ascendance</label>
         <select id="anc-s1" style="background:var(--panel-3);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:.5rem;width:100%">
           <option value="">— Choisir —</option>
@@ -278,8 +278,8 @@ async function stepAncestry(body) {
     </div>
     ${a1 && a2 ? `
     <div style="margin-top:.75rem;display:flex;gap:.5rem;flex-wrap:wrap">
-      <button class="btn small ${wiz.mixedFirstFrom === 1 ? '' : 'ghost'}" data-mix-ord="1">1re apt. de ${esc(a1.fr)} (${esc(a1.abilities[0]?.fr || '')}) + 2e apt. de ${esc(a2.fr)} (${esc(a2.abilities[1]?.fr || '')})</button>
-      <button class="btn small ${wiz.mixedFirstFrom === 2 ? '' : 'ghost'}" data-mix-ord="2">1re apt. de ${esc(a2.fr)} (${esc(a2.abilities[0]?.fr || '')}) + 2e apt. de ${esc(a1.fr)} (${esc(a1.abilities[1]?.fr || '')})</button>
+      <button class="btn small ${wiz.mixedFirstFrom === 1 ? '' : 'ghost'}" data-mix-ord="1" style="white-space:normal;text-align:left;line-height:1.35;max-width:100%">1re apt. de ${esc(a1.fr)} (${esc(a1.abilities[0]?.fr || '')}) + 2e apt. de ${esc(a2.fr)} (${esc(a2.abilities[1]?.fr || '')})</button>
+      <button class="btn small ${wiz.mixedFirstFrom === 2 ? '' : 'ghost'}" data-mix-ord="2" style="white-space:normal;text-align:left;line-height:1.35;max-width:100%">1re apt. de ${esc(a2.fr)} (${esc(a2.abilities[0]?.fr || '')}) + 2e apt. de ${esc(a1.fr)} (${esc(a1.abilities[1]?.fr || '')})</button>
     </div>` : '<p class="dh-help" style="margin-top:.5rem">Sélectionnez deux ascendances ci-dessus ou cliquez dans la grille ci-dessous.</p>'}
   </div>` : ''}
   <div class="choice-grid codex-choice-grid" id="grid"></div>`;
@@ -436,7 +436,7 @@ async function stepEquipment(body) {
     <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem;margin-bottom:.6rem">
       <div class="section-title" style="margin:0">Arme principale</div>
       <label style="display:inline-flex;align-items:center;gap:.4rem;font-size:.78rem;color:var(--text-dim);cursor:pointer">
-        <input type="checkbox" id="eq-camp" ${wiz.includeCampaignGear ? 'checked' : ''}> Inclure l'équipement des cadres de campagne (Quotidien, Western, Chasse)
+        <input type="checkbox" id="eq-camp" ${wiz.includeCampaignGear ? 'checked' : ''} style="accent-color:var(--golden);flex:none"> Inclure l'équipement des cadres de campagne (Quotidien, Western, Chasse)
       </label>
     </div>
     <p class="page-sub" style="margin-bottom:.7rem">Une arme à deux mains, ou une arme à une main + une arme secondaire. ${hasSpellcast ? 'Votre sous-classe donne accès aux armes magiques.' : 'Les armes magiques nécessitent un trait d’Incantation.'}</p>

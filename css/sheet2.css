@@ -48,6 +48,9 @@
   display: grid; grid-template-columns: 2fr 1.4fr; gap: .45rem .6rem;
   align-items: stretch;
 }
+.dh-idfields > .dh-idf:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
 .dh-idf {
   display: flex; flex-direction: column; gap: .18rem; min-width: 0;
   background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
@@ -102,12 +105,12 @@
 
 /* ===== BANDE DÉFENSES : Évasion · Armure + 12 cases · 6 TRAITS ===== */
 .dh-defstrip {
-  display: grid; grid-template-columns: 264px 1fr; gap: .7rem;
+  display: grid; grid-template-columns: 264px minmax(0, 1fr); gap: .7rem;
   margin-bottom: .7rem; align-items: stretch;
 }
 .dh-shield-block {
   display: grid; grid-template-columns: 1fr 1fr; gap: .35rem .45rem;
-  align-content: start; padding-right: .7rem; border-right: 1px dotted var(--border);
+  align-content: start; min-width: 0; padding-right: .7rem; border-right: 1px dotted var(--border);
 }
 /* écussons Évasion / Armure */
 .dh-shield {
@@ -156,7 +159,7 @@
 .dh-aspip:active > svg { transform: scale(.9); }
 
 /* ===== 6 cartes de traits ===== */
-.dh-traitrow { display: grid; grid-template-columns: repeat(6, 1fr); gap: .45rem; }
+.dh-traitrow { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .45rem; min-width: 0; }
 .dh-trait {
   display: flex; flex-direction: column; align-items: stretch;
   background: linear-gradient(180deg, var(--panel-2), var(--panel));
@@ -360,7 +363,7 @@
 .dh-lvlup .lu-plbl { flex: none; font-size: .64rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--golden); margin-left: .5rem; white-space: nowrap; }
 /* pied sticky */
 .dh-lvlup .lu-foot { position: sticky; bottom: 0; z-index: 3; display: flex; gap: .5rem; justify-content: space-between; padding: .75rem 1.1rem calc(var(--safe-bottom, 0px) + .9rem); background: var(--panel-2); border-top: 1px solid var(--border); }
-.dh-lvlup .lu-foot .btn { min-height: 44px; min-width: 44px; flex: 1; justify-content: center; }
+.dh-lvlup .lu-foot .btn { min-height: 44px; min-width: 44px; flex: 1; justify-content: center; white-space: nowrap; }
 /* compteurs */
 .dh-lvlup .lu-count { font-size: .85rem; color: var(--text); background: var(--panel-2); border: 1px solid var(--border-gold); border-radius: 10px; padding: .55rem .75rem; margin-bottom: .6rem; }
 .dh-lvlup .lu-count b { color: var(--golden); }
@@ -395,7 +398,7 @@
   display: inline-flex; align-items: center; justify-content: center; color: var(--golden); font-size: .8rem; font-weight: 800;
 }
 .dh-lvlup .lu-opt.sel .lo-check { border-color: var(--golden); background: var(--golden-10); }
-.dh-lvlup .lo-txt { flex: 1; display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; }
+.dh-lvlup .lo-txt { flex: 1; min-width: 0; display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; }
 .dh-lvlup .lo-use { flex: none; color: var(--text-faint); font-size: .68rem; white-space: nowrap; }
 /* sous-blocs dépliables (sélecteurs intégrés) */
 .dh-lvlup .lu-sub { margin: .55rem 0 .65rem; padding: .6rem .7rem; background: var(--panel-2); border: 1px dashed var(--border); border-radius: 11px; }
@@ -420,8 +423,8 @@
 .dh-lvlup .lu-card .lc-row { display: flex; align-items: center; gap: .6rem; padding: .55rem .7rem; min-height: 44px; cursor: pointer; }
 .dh-lvlup .lu-card .lc-lvl { flex: none; font-size: .6rem; font-weight: 800; color: var(--text-faint); border: 1px solid var(--border); border-radius: 6px; padding: .2rem .4rem; }
 .dh-lvlup .lu-card .lc-body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.dh-lvlup .lu-card .lc-body b { font-size: .8rem; }
-.dh-lvlup .lu-card .lc-body small { font-size: .64rem; color: var(--text-faint); }
+.dh-lvlup .lu-card .lc-body b { font-size: .8rem; overflow-wrap: anywhere; }
+.dh-lvlup .lu-card .lc-body small { font-size: .64rem; color: var(--text-faint); overflow-wrap: anywhere; }
 .dh-lvlup .lu-card .lc-add {
   flex: none; width: 44px; height: 44px; margin: -.55rem -.7rem -.55rem 0; display: inline-flex; align-items: center; justify-content: center;
   color: var(--golden); font-size: 1.05rem; font-weight: 800; background: transparent; border: none; cursor: pointer;
@@ -446,7 +449,8 @@
   overflow-x: auto; scrollbar-width: thin;
 }
 .dh-morewrap .tabbar .tb {
-  flex: 1; white-space: nowrap; background: none; border: 1px solid transparent;
+  flex: 1; min-height: 44px; display: inline-flex; align-items: center; justify-content: center;
+  white-space: nowrap; background: none; border: 1px solid transparent;
   border-radius: 10px; color: var(--text-faint);
   font-family: var(--font-title); font-size: .74rem; font-weight: 800;
   letter-spacing: .05em; text-transform: uppercase;
@@ -490,8 +494,8 @@
 }
 .dh-wrole input { accent-color: var(--golden); width: 15px; height: 15px; }
 .dh-wdel { margin-left: .2rem; }
-.dh-wgrid { display: grid; grid-template-columns: 1.6fr 1fr 1fr; gap: .4rem .5rem; align-items: end; }
-.dh-wgrid.armor { grid-template-columns: 1.6fr 1fr 1fr 1fr; }
+.dh-wgrid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr); gap: .4rem .5rem; align-items: end; }
+.dh-wgrid.armor { grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)); }
 .dh-wgrid .dh-wdmg { justify-self: start; min-height: 34px; }
 /* champs compacts */
 .dh-fl { display: flex; flex-direction: column; gap: .15rem; min-width: 0; }
@@ -519,7 +523,7 @@
 .dh-wadd:hover { border-color: var(--golden-40); color: var(--golden); }
 
 /* ===== inventaire compact ===== */
-.dh-invadd { display: flex; gap: .45rem; margin-top: .55rem; }
+.dh-invadd { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .55rem; }
 .dh-invadd input {
   flex: 1; min-width: 0; background: var(--panel-3); border: 1px solid var(--border);
   border-radius: 10px; color: var(--text); padding: .45rem .6rem; font-size: .82rem; outline: none;
@@ -542,8 +546,9 @@
 .dh-roll .dhr-die.rolling .v { animation: dhr-shake .12s infinite; }
 @keyframes dhr-shake { 0% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } 100% { transform: rotate(-3deg); } }
 .dh-roll .dhr-vs { font-family: var(--font-title); font-size: 1.4rem; color: var(--text-faint); }
-.dh-roll .dhr-mods { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+.dh-roll .dhr-mods { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .5rem; }
 .dh-roll .dhr-mods select {
+  min-width: 0; width: 100%;
   background: var(--panel-3); border: 1.5px solid var(--border-input, #695c48); border-radius: 10px;
   color: var(--text); padding: .5rem; font-weight: 700; font-size: .82rem; outline: none;
 }
@@ -588,7 +593,7 @@
 
 /* tablette paysage : colonne défenses élargie → 6 cartes de traits en 3×2 */
 @media (min-width: 1000px) and (max-width: 1199px) {
-  .dh-traitrow { grid-template-columns: repeat(3, 1fr); }
+  .dh-traitrow { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 /* ===== MOBILE : onglets Combat / Traits & Exp. / Cartes / Sac & Or ===== */
@@ -631,14 +636,14 @@
 
   /* bande défenses en colonne sur mobile */
   .dh-defstrip .dh-shield-block { border-right: none; border-bottom: 1px dotted var(--border); padding: 0 0 .6rem; }
-  .dh-traitrow { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: .6rem; }
+  .dh-traitrow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: .6rem; }
   .dh-thrrow { flex-wrap: nowrap; gap: .22rem; }
   .dh-thrbar { flex: 1 1 0; min-width: 0; padding: .28rem .14rem; }
   .dh-thrbar span { font-size: .54rem; letter-spacing: .02em; line-height: 1.15; }
   .dh-thrbar em { font-size: .5rem; }
   .dh-thrval { width: 28px; height: 28px; font-size: .85rem; }
-  .dh-wgrid { grid-template-columns: 1fr 1fr; }
-  .dh-wgrid.armor { grid-template-columns: 1fr 1fr; }
+  .dh-wgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dh-wgrid.armor { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dh-wgrid .dh-fl.w2, .dh-wcard .dh-fl.w2 { grid-column: span 2; }
   .dh-gold { flex-direction: column; gap: .7rem; }
   .dh-goldgrp { flex-direction: row; justify-content: space-between; flex-wrap: wrap; }
@@ -649,6 +654,7 @@
 
 /* très petit écran : traits en 2 colonnes et seuils compacts sur 1 ligne */
 @media (max-width: 480px) {
+  .dh-roll .dhr-mods { grid-template-columns: 1fr; }
   .dh-thrrow { gap: .15rem; }
   .dh-thrbar { padding: .22rem .1rem; }
   .dh-thrbar span { font-size: .46rem; letter-spacing: 0; line-height: 1.12; }
@@ -656,7 +662,7 @@
   .dh-thrval { width: 24px; height: 26px; font-size: .78rem; border-radius: 6px; }
 }
 @media (max-width: 420px) {
-  .dh-traitrow { grid-template-columns: repeat(2, 1fr); }
+  .dh-traitrow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dh-box { width: 22px; height: 18px; }
   .dh-idfields { grid-template-columns: 1fr; }
   .dh-header { flex-direction: column; }
@@ -698,10 +704,11 @@
 .dh-lvlup .lu-card.open .lc-chev { color: var(--golden); }
 
 /* Inventaire : bouton catalogue + actions sur les consommables */
-.dh-inv-tools { display: flex; gap: .45rem; align-items: stretch; margin-bottom: .35rem; }
-.dh-inv-tools .search-bar { flex: 1; margin-bottom: 0; }
+.dh-inv-tools { display: flex; flex-wrap: wrap; gap: .45rem; align-items: stretch; margin-bottom: .35rem; }
+.dh-inv-tools .search-bar { flex: 1 1 180px; min-width: 0; margin-bottom: 0; }
 .dh-inv-catbtn { white-space: nowrap; flex: none; }
 .dh-wdice-row { display: flex; gap: .3rem; align-items: center; }
+.dh-wdice-row > * { min-width: 0; }
 .dh-wdice-row select { flex: 1.2; }
 .dh-wdice-row input { flex: .8; text-align: center; }
 .dh-sheet .inv-item { flex-wrap: wrap; }

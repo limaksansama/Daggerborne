@@ -79,7 +79,7 @@ async function drawFear(main, st) {
     <div id="cds"></div>
     <div class="card">
       <div style="display:flex;gap:.5rem;flex-wrap:wrap">
-        <input type="text" id="cd-new" placeholder="${esc(t('gmCdNamePlaceholder'))}" style="flex:1;min-width:180px;background:var(--panel-3);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:.55rem .7rem">
+        <input type="text" id="cd-new" placeholder="${esc(t('gmCdNamePlaceholder'))}" style="flex:1 1 180px;min-width:0;max-width:100%;background:var(--panel-3);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:.55rem .7rem">
         <select id="cd-max" style="background:var(--panel-3);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:.55rem">
           ${[3, 4, 5, 6, 8, 10, 12].map(n => `<option>${n}</option>`).join('')}
         </select>
@@ -214,7 +214,7 @@ async function drawEncounter(body, main, st, seq = gmSeq) {
     <div class="section-title">${t('gmActiveEnv')}</div>
     <div class="card">
       <div style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:center">
-        <select id="enc-env-sel" style="flex:1;min-width:200px;background:var(--panel-3);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:.55rem .7rem">
+        <select id="enc-env-sel" style="flex:1 1 200px;min-width:0;max-width:100%;width:100%;background:var(--panel-3);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:.55rem .7rem">
           <option value="">${t('gmNoEnv')}</option>
           ${environments.slice().sort((a, b) => a.tier - b.tier || (a.fr || a.en).localeCompare(b.fr || b.en, 'fr')).map(e =>
             `<option value="${esc(e.id)}" ${enc.environmentId === e.id ? 'selected' : ''}>P${e.tier} · ${esc(e.fr || e.en)}${e.difficulty ? ` (Diff ${e.difficulty})` : ''}</option>`
@@ -277,7 +277,7 @@ async function drawEncounter(body, main, st, seq = gmSeq) {
           </div>
         </div>
 
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.6rem;margin-top:.65rem">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:.6rem;margin-top:.65rem">
           <div>
             <div style="display:flex;justify-content:space-between;align-items:center;font-size:.75rem;color:var(--text-dim);margin-bottom:.25rem">
               <span>${t('gmHpMarked')} : <b style="color:var(--golden)">${esc(inst.hpMarked)}</b> / ${esc(inst.hpMax)}</span>

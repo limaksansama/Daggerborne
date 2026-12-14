@@ -11,7 +11,7 @@ La version de référence du projet est celle de `package.json` (`0.8.2-BETA`).
 
 - **Icônes officielles des 10 domaines SRD 2.0 (`js/icons.js`)** : rendu vectoriel SVG inline monochrome (`fill="currentColor"`) pour les 10 domaines (*Arcane*, *Lame*, *Os*, *Codex*, *Effroi*, *Grâce*, *Minuit*, *Sagesse*, *Splendeur*, *Vaillance*) dans le Compendium, l'assistant de création et la fiche de personnage.
 - **Remplacement des emojis d'interface par des pictogrammes SVG (`js/icons.js`)** : onglets du Compendium et des Outils du MJ, puces de catégories (`Butin`, `Consommables`, `Armes`, `Armures`), potions de départ, modales de repos / mouvement de mort / export, lanceur de dés flottant et bouton d'utilisation des consommables (`.btn-use-item` doré translucide).
-- **Typographie, uniformité et ergonomie** : polices `Overpass` complètes avec `unicode-range` latin-ext, titres `Cinzel` à interligne ajusté pour les capitales accentuées, champs d'Expériences (`.dh-exp-name`) et zones de texte uniformisés sans redimensionnement libre, libellés complets `Physique` / `Magique`, badge pill `Max 12` sur le pool de Peur, marge de défilement inférieure étendue et mention SRD 2.0 / DPCGL 2.0 mise à jour dans les Réglages.
+- **Typographie, uniformité et ergonomie mobile** : polices `Overpass` complètes avec `unicode-range` latin-ext, titres `Cinzel` à interligne ajusté pour les capitales accentuées, champs d'Expériences (`.dh-exp-name`) et zones de texte uniformisés sans redimensionnement libre, libellés complets `Physique` / `Magique`, badge pill `Max 12` sur le pool de Peur, marge de défilement inférieure étendue, mention SRD 2.0 / DPCGL 2.0 mise à jour dans les Réglages, barre d'étapes adaptative et bandeau d'actions mobile sur deux lignes sans recouvrement flottant dans la création de personnage, descriptions des armes/armures (étape 6) et cartes de domaine (étape 7) rétablies sur mobile, et sécurisation des débordements horizontaux sur la barre inférieure, les listes déroulantes et les grilles (fiche, compagnon, forme bestiale, dés 3D, outils MJ).
 
 ### Corrigé — audit complet SRD 2.0 (Lots 1 à 4)
 
@@ -24,7 +24,7 @@ La version de référence du projet est celle de `package.json` (`0.8.2-BETA`).
 
 ### Technique & vérifications
 
-- **Version** : `v.0.8.2-BETA` ; `DATA_VER` `v37`, cache `daggerborne-v73` (`?v=73`, précachant `./js/icons.js`).
+- **Version** : `v.0.8.2-BETA` ; `DATA_VER` `v37`, cache `daggerborne-v75` (`?v=75`, précachant `./js/icons.js`).
 - **Vérifications** : `npm run lint` OK (`23` fichiers JS), `npm test` OK (`78` tests), `npm run build` OK (`Static site ready`).
 - **APK** : généré et publié automatiquement par `.github/workflows/build-apk.yml` lors du push vers GitHub (tag `v0.8.2-beta`).
 
