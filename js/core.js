@@ -15,17 +15,27 @@ export const el = (html) => {
   return tpl.content.firstElementChild;
 };
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-export const toast = (msg) => {
+export const toast = (msg, durationMs = 2600) => {
   /* aria-live : sans cela, les messages de confirmation et d'erreur ne sont
      jamais annoncés par un lecteur d'écran. */
   const node = el(`<div class="toast" role="status" aria-live="polite">${esc(msg)}</div>`);
   document.body.appendChild(node);
-  setTimeout(() => node.remove(), 2600);
+  if (durationMs > 0) setTimeout(() => node.remove(), durationMs);
+  return node;
 };
+
+/* Verrou de défilement de l'arrière-plan tant qu'une modale (.modal-back) est ouverte. */
+export function syncModalScrollLock() {
+  if (typeof document === 'undefined' || !document.body?.classList) return;
+  document.body.classList.toggle('modal-open', !!document.querySelector('.modal-back'));
+}
 
 /* Piège de focus commun à toutes les surcouches (.modal-back) : Tab ne sort plus
    de la modale au lieu de filer dans la page derrière. */
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+  if (typeof MutationObserver !== 'undefined' && document.body) {
+    new MutationObserver(syncModalScrollLock).observe(document.body, { childList: true });
+  }
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Tab') return;
     const modals = document.querySelectorAll('.modal-back');
@@ -144,11 +154,11 @@ function sanitizeCountdown(cd) {
   };
 }
 
-function sanitizeEncounterInst(inst) {
+export function sanitizeEncounterInst(inst) {
   if (!isPlainObject(inst)) return null;
   const hpMax = clampInt(inst.hpMax, 4, 1, 40);
   const stressMax = clampInt(inst.stressMax, 0, 0, 20);
-  return {
+  const out = {
     uid: sanitizeId(inst.uid) || uid(),
     advId: typeof inst.advId === 'string' ? inst.advId.slice(0, 120) : null,
     name: typeof inst.name === 'string' ? inst.name.slice(0, 160) : 'Adversaire',
@@ -166,9 +176,12 @@ function sanitizeEncounterInst(inst) {
     atkDamage: typeof inst.atkDamage === 'string' ? inst.atkDamage.slice(0, 60) : '',
     conditions: (Array.isArray(inst.conditions) ? inst.conditions : []).filter(x => typeof x === 'string').slice(0, 12).map(x => x.slice(0, 40)),
   };
+  const qty = clampInt(inst.qty, 1, 1, 20);
+  if (qty > 1) out.qty = qty;
+  return out;
 }
 
-function sanitizeEncounter(enc) {
+export function sanitizeEncounter(enc) {
   const def = defaultState().encounter;
   if (!isPlainObject(enc)) return def;
   const cleanAdj = {};
@@ -177,10 +190,21 @@ function sanitizeEncounter(enc) {
       if (enc.adj[k]) cleanAdj[k] = true;
     }
   }
+  const active = [];
+  for (const raw of Array.isArray(enc.active) ? enc.active : []) {
+    const clean = sanitizeEncounterInst(raw);
+    if (!clean) continue;
+    const qty = clean.qty || 1;
+    delete clean.qty;
+    for (let i = 0; i < qty && active.length < 100; i++) {
+      active.push(i === 0 ? clean : { ...clean, uid: uid(), conditions: [...clean.conditions] });
+    }
+    if (active.length >= 100) break;
+  }
   return {
     pcCount: clampInt(enc.pcCount, 4, 1, 10),
     adj: cleanAdj,
-    active: (Array.isArray(enc.active) ? enc.active : []).map(sanitizeEncounterInst).filter(Boolean).slice(0, 100),
+    active,
     environmentId: typeof enc.environmentId === 'string' ? enc.environmentId.slice(0, 120) : null,
   };
 }
@@ -211,7 +235,7 @@ function normalizeState(raw) {
         .map(c => sanitizeCharacter(c, newCharacter()))
       : [],
     rolls: Array.isArray(s.rolls) ? s.rolls.map(sanitizeRoll).filter(Boolean).slice(0, 60) : [],
-    fear: clampInt(s.fear, 0, 0, 30),
+    fear: clampInt(s.fear, 0, 0, 12),
     countdowns: Array.isArray(s.countdowns) ? s.countdowns.map(sanitizeCountdown).filter(Boolean).slice(0, 40) : [],
     encounter: sanitizeEncounter(s.encounter),
     settings: sanitizeSettings(s.settings),
@@ -345,7 +369,13 @@ function save() {
         characters: snapshot.characters.map(c => ({ ...c, portrait: '' })),
       };
       localStorage.setItem(LS_KEY, JSON.stringify(lite));
-    } catch (e2) { /* IndexedDB garde tout */ }
+    } catch (e2) {
+      if (!idbAvailable && typeof document !== 'undefined' && document.body) {
+        toast(getLang() === 'en'
+          ? 'Storage full — recent changes could not be saved.'
+          : 'Stockage saturé — les dernières modifications n’ont pas pu être enregistrées.', 0);
+      }
+    }
   }
 }
 
@@ -433,7 +463,7 @@ export function importFullBackupFromText(rawText, mode = 'merge') {
         s.countdowns = payload.countdowns.map(sanitizeCountdown).filter(Boolean).slice(0, 40);
       }
       if (Number.isFinite(payload.fear) && s.fear === 0) {
-        s.fear = clampInt(payload.fear, 0, 0, 30);
+        s.fear = clampInt(payload.fear, 0, 0, 12);
       }
     });
   }

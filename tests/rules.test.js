@@ -37,7 +37,9 @@ import {
   resolveSpellcastValue,
   resolveBeastform,
 } from '../js/rules.js';
-import { newCharacter, addToHand } from '../js/core.js';
+import { newCharacter, addToHand, sanitizeEncounterInst, sanitizeEncounter } from '../js/core.js';
+import { migrate } from '../js/character-migrate.js';
+import { withTimeout } from '../js/dice3d.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const readJson = (rel) => JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
@@ -751,6 +753,125 @@ test('batch 4 rules: companion stats start at 1 die and scale via upgrades, mult
   assert.equal(resolved.features.length, 3); // 1 Hybrid Features + 2 picked features
   assert.deepEqual(resolved.baseIds, [agile.id, stalker.id]);
 });
+
+test('audit 2: migrate() populates armorCard before computing legacy thresholds.bonus', () => {
+  const armors = readJson('data/armors.json');
+  const armor = armors.find(a => a.major > 0);
+  const c = newCharacter({
+    level: 2,
+    armorId: armor.id,
+    armorCard: null,
+    thresholds: { major: armor.major + 2 + 1, severe: armor.severe + 2 + 1 }, // bonus should be 1, NOT armor.major + 1
+  });
+  delete c.thresholds.bonus;
+  migrate(c, [], armors, [], []);
+  assert.equal(c.armorCard.compendiumId, armor.id);
+  assert.equal(c.armorCard.baseMajor, armor.major);
+  assert.equal(c.thresholds.bonus, 1);
+  assert.deepEqual(calcThresholds(c), { major: armor.major + 3, severe: armor.severe + 3 });
+});
+
+test('audit 2: sanitizeCompanion allows stress.current above 8 with resilient upgrades', () => {
+  const raw = {
+    name: 'Fenris',
+    scars: 7,
+    hope: { max: 6, current: 7 },
+    companion: {
+      name: 'Fenris',
+      evasion: 10,
+      dice: 'd6',
+      range: 'Mêlée',
+      stress: { max: 8, current: 10 },
+      upgrades: ['resilient', 'resilient', 'light'],
+    },
+  };
+  const clean = sanitizeCharacter(raw, newCharacter());
+  assert.equal(clean.companion.stress.max, 8);
+  assert.equal(clean.companion.stress.current, 10);
+  assert.equal(clean.scars, 7);
+  assert.equal(clean.hope.current, 7);
+
+  /* Without resilient, stress.current clamps to base stress.max (8) */
+  const noRes = sanitizeCharacter({
+    companion: { name: 'Wolf', stress: { max: 8, current: 10 }, upgrades: [] },
+  }, newCharacter());
+  assert.equal(noRes.companion.stress.current, 8);
+});
+
+test('audit 2: hybrid beastform allowedTraits excludes strength when bases do not use strength', () => {
+  const beastforms = readJson('data/beastforms.json');
+  const legHybrid = beastforms.find(b => b.id === 'legendary-hybrid');
+  const agile = beastforms.find(b => b.id === 'agile-scout');       // agility
+  const stalker = beastforms.find(b => b.id === 'stalking-arachnid'); // finesse
+  assert.notEqual(agile.trait, 'strength');
+  assert.notEqual(stalker.trait, 'strength');
+  const resolved = resolveBeastform(legHybrid, {
+    id: 'legendary-hybrid',
+    baseIds: [agile.id, stalker.id],
+    trait: 'strength', // invalid when neither base uses strength
+  }, beastforms, {});
+  assert.equal(resolved.trait, agile.trait);
+});
+
+test('audit 2: Vitality is excluded from level-up swap list and guarded on apply', () => {
+  assert.equal(isPermanentVaultCard(VITALITY_CARD_ID), true);
+  const src = fs.readFileSync(path.join(ROOT, 'js/views/levelup.js'), 'utf8');
+  assert.match(src, /if \(isPermanentVaultCard\(dc\.cardId\)\) return '';/);
+  assert.match(src, /!isPermanentVaultCard\(c\.domainCards\[wiz\.swapIndex\]\.cardId\)/);
+});
+
+test('audit 2: sanitizeEncounterInst preserves qty and sanitizeEncounter expands qty > 1', () => {
+  const one = sanitizeEncounterInst({ name: 'Rat', type: 'minion', hpMax: 1, qty: 4 });
+  assert.equal(one.qty, 4);
+  const enc = sanitizeEncounter({
+    pcCount: 4,
+    active: [{ uid: 'r1', name: 'Rat', type: 'minion', hpMax: 1, qty: 4, conditions: ['Vulnérable'] }],
+  });
+  assert.equal(enc.active.length, 4);
+  assert.equal(new Set(enc.active.map(x => x.uid)).size, 4);
+  assert.equal(enc.active[0].uid, 'r1');
+  assert.equal(enc.active[0].qty, undefined);
+  assert.deepEqual(enc.active[3].conditions, ['Vulnérable']);
+});
+
+test('audit 2: dice3d withTimeout rejects stalled promises and init assigns diceBox after init()', async () => {
+  await assert.rejects(
+    () => withTimeout(new Promise(() => {}), 20, 'test stall'),
+    /test stall timeout after 20ms/,
+  );
+  const ok = await withTimeout(Promise.resolve(42), 100, 'fast');
+  assert.equal(ok, 42);
+  const diceSrc = fs.readFileSync(path.join(ROOT, 'js/dice3d.js'), 'utf8');
+  assert.match(diceSrc, /await withTimeout\(instance\.init\(\), INIT_TIMEOUT_MS/);
+  assert.match(diceSrc, /diceBox = instance;/);
+  assert.match(diceSrc, /diceBox = null; initPromise = null;/);
+  assert.match(diceSrc, /s\.fear = Math\.min\(12, s\.fear \+ 1\)/);
+});
+
+test('audit 2: legacy multiclass hasSpellcast aligns with resolveSpellcastValue', () => {
+  const subclasses = [
+    { id: 's-war', classId: 'c-war', spellcastTrait: null },
+    { id: 's-wiz', classId: 'c-wiz', spellcastTrait: 'knowledge' },
+  ];
+  const legacyMc = newCharacter({
+    subclassId: 's-war',
+    multiclassed: true,
+    multiclassClassId: 'c-wiz',
+    multiclassSubclassId: null,
+    multiclassSpellcastTrait: null,
+    traits: { knowledge: 3, agility: 0, strength: 0, finesse: 0, instinct: 0, presence: 0 },
+  });
+  assert.equal(hasSpellcast(legacyMc, subclasses), true);
+  assert.equal(resolveSpellcastValue(legacyMc, { subclasses }), 3);
+});
+
+test('audit 2: data/en/adversaries.json spellbound-armor Tireless has no duplicated Clatter text', () => {
+  const advEn = readJson('data/en/adversaries.json');
+  const sa = advEn.find(x => x.id === 'spellbound-armor');
+  const tireless = sa.features.find(f => f.nameEn === 'Tireless');
+  assert.doesNotMatch(tireless.desc, /Clatter & Recombobulate/);
+});
+
 
 
 

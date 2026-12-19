@@ -659,6 +659,7 @@ h1.page-title {
 .list-item .li-sub { font-size: .75rem; color: var(--text-dim); margin-top: .15rem; line-height: 1.45; }
 
 /* ============ MODAL / DETAIL ============ */
+body.modal-open { overflow: hidden; }
 .modal-back {
   position: fixed; inset: 0; z-index: 100;
   background: rgba(8,7,12,.72); backdrop-filter: blur(4px);

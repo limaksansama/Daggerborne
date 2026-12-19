@@ -24,7 +24,8 @@ export function migrate(c, weapons, armors, subclasses, classes, generalItems = 
   if (!c.cardTokens || typeof c.cardTokens !== 'object') { c.cardTokens = {}; dirty = true; }
   if (typeof c.shortRestsSinceLong !== 'number') { c.shortRestsSinceLong = 0; dirty = true; }
   if (typeof c.scars !== 'number') { c.scars = 0; dirty = true; }
-  c.scars = Math.max(0, Math.min(6, c.scars));
+  const maxScars = 6 + (Array.isArray(c.companion?.upgrades) ? c.companion.upgrades.filter(u => u === 'light').length : 0);
+  c.scars = Math.max(0, Math.min(maxScars, c.scars));
   const subMatch = subclasses?.find(s => s.id === c.subclassId);
   const mcSubId = c.multiclassSubclassId || c.multiclassSubId;
   const mcSubMatch = mcSubId ? subclasses?.find(s => s.id === mcSubId) : null;
@@ -167,11 +168,6 @@ export function migrate(c, weapons, armors, subclasses, classes, generalItems = 
       }
     }
   }
-  if (!c.thresholds || c.thresholds.bonus === undefined) {
-    const oldBonus = (c.thresholds?.major ?? 0) - c.level - (c.armorCard?.baseMajor || 0);
-    c.thresholds = { bonus: Number.isFinite(oldBonus) ? oldBonus : 0 };
-    dirty = true;
-  }
   if (!c.armorCard) {
     const ar = armors.find(a => a.id === c.armorId);
     c.armorCard = ar
@@ -181,6 +177,11 @@ export function migrate(c, weapons, armors, subclasses, classes, generalItems = 
   } else if (c.armorCard.compendiumId && !c.armorCard.feature && !c.armorCard.customFeature) {
     const ar = armors.find(a => a.id === c.armorCard.compendiumId);
     if (ar?.desc) { c.armorCard.feature = ar.desc; dirty = true; }
+  }
+  if (!c.thresholds || c.thresholds.bonus === undefined) {
+    const oldBonus = (c.thresholds?.major ?? 0) - c.level - (c.armorCard?.baseMajor || 0);
+    c.thresholds = { bonus: Number.isFinite(oldBonus) ? oldBonus : 0 };
+    dirty = true;
   }
   for (const dc of c.domainCards || []) {
     if (isPermanentVaultCard(dc.cardId) && dc.inHand !== false) {
@@ -329,7 +330,8 @@ export function migrate(c, weapons, armors, subclasses, classes, generalItems = 
   }
   if (c.companion) {
     const setDefault = (key, fr, en) => {
-      if (c.companion[key] === fr || c.companion[key] === en) {
+      const cur = typeof c.companion[key] === 'string' ? c.companion[key].toLowerCase() : '';
+      if (cur === fr.toLowerCase() || cur === en.toLowerCase()) {
         const next = getLang() === 'en' ? en : fr;
         if (c.companion[key] !== next) { c.companion[key] = next; dirty = true; }
       }

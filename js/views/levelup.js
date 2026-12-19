@@ -404,6 +404,7 @@ async function runLevelUpWizard(c, ctx) {
       <div class="lu-hint">Échange facultatif : remplacez une carte possédée par une autre de niveau égal ou inférieur à ${step4Cap}. Un seul échange par montée de niveau.</div>
       <div class="lu-cards lu-flat">
         ${(c.domainCards || []).map((dc, i) => {
+          if (isPermanentVaultCard(dc.cardId)) return '';
           const cd = cards.find(x => x.id === dc.cardId);
           if (!cd) return '';
           const sel = wiz.swapIndex === i;
@@ -827,7 +828,7 @@ async function runLevelUpWizard(c, ctx) {
     if (overflow) toast(`${overflow} carte(s) placée(s) au caveau — ${maxHand} cartes en main maximum.`);
     if (permVault) toast(getLang() === 'en' ? 'Vitality placed permanently in your vault.' : 'Vitalité placée de façon permanente au caveau.');
     /* 5. échange éventuel */
-    if (wiz.swapIndex !== null && wiz.swapPick) {
+    if (wiz.swapIndex !== null && wiz.swapPick && c.domainCards[wiz.swapIndex] && !isPermanentVaultCard(c.domainCards[wiz.swapIndex].cardId)) {
       c.domainCards[wiz.swapIndex] = { cardId: wiz.swapPick, inHand: isPermanentVaultCard(wiz.swapPick) ? false : c.domainCards[wiz.swapIndex].inHand };
     }
     saveChar(c);

@@ -758,7 +758,7 @@ test('security: import validation rejects malformed traits/oversized payloads an
   const res = core.importFullBackupFromText(evilBackup, 'replace');
   assert.equal(res.added, 1);
   const st = core.getState();
-  assert.equal(st.fear, 30);
+  assert.equal(st.fear, 12);
   assert.equal(st.characters[0].portrait, '');
 
   const main = globalThis.document.createElement('main');

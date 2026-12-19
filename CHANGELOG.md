@@ -3,7 +3,23 @@
 Toutes les modifications notables de **Daggerborne** sont documentées dans ce fichier.
 
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
-La version de référence du projet est celle de `package.json` (`0.8.2-BETA`).
+La version de référence du projet est celle de `package.json` (`0.8.3-BETA`).
+
+## [0.8.3-BETA] — 19 décembre 2026
+
+### Corrigé — second audit de préparation à la release
+
+- **Hors-ligne & cache (`sw.js`, `index.html`)** : retour à la correspondance exacte d'URL dans le cache principal (le repli `ignoreSearch` reste strictement réservé au mode hors-ligne) afin d'éliminer les versions mobiles périmées, et suppression du bloc de repli de navigation inatteignable.
+- **Dés 3D (`js/dice3d.js`)** : délais d'expiration (`withTimeout`) sur l'initialisation et les jets avec repli local sûr sans 3D (réinitialisation systématique de `busy`), assignation de `diceBox` uniquement après réussite d'`init()`, et transmission du catalogue d'équipement et de la forme bestiale active aux jets d'attaque et de dégâts 3D (corrige le double bonus d'attaque en forme bestiale).
+- **Intégrité des données & stockage (`js/core.js`, `js/character-migrate.js`, `js/rules.js`)** : notification d'erreur persistante lorsque les deux écritures `localStorage` échouent sans IndexedDB, préservation/expansion des piles `qty > 1` lors de l'import de sauvegardes de rencontres, peuplement de `armorCard` depuis `armorId` avant le calcul de `thresholds.bonus` en migration legacy, et plafonnement de `stress.current` du compagnon à son maximum effectif (> 8 avec *Résilient*).
+- **Règles SRD 2.0 & correctifs (`js/rules.js`, `js/views/sheet.js`, `js/views/levelup.js`, `js/views/gm.js`)** : Peur du MJ plafonnée à `12`, garde contre l'édition directe du score d'armure quand *Bare Bones* est actif et réinitialisation de `armorId` sur armure personnalisée vierge, notification *Fragile* limitée aux formes bestiales possédant réellement la capacité, alignement du plafond d'Espoir/cicatrices avec *Light in the Dark* et le compagnon, alerte et mise au caveau multi-cartes en cas de dépassement de main avec une armure *Attuned*, exclusion de *Vitalité* de l'échange de cartes à la montée en niveau, alignement du repli multiclassage hérité dans `hasSpellcast`, et retrait de `'strength'` codé en dur sur les formes bestiales hybrides.
+- **Interface & localisation (`css/app.css`, `js/app.js`, `js/i18n.js`, `js/views/sheet.js`, `data/en/adversaries.json`)** : verrouillage du défilement d'arrière-plan lorsque les modales sont ouvertes (`body.modal-open`), casse harmonisée `Animal Companion`, traduction des 3 dernières chaînes FR codées en dur dans `sheet.js`, et suppression du texte dupliqué *Clatter & Recombobulate* sur *Tireless* (`spellbound-armor`) dans `data/en/adversaries.json`.
+
+### Technique & vérifications
+
+- **Version** : `v.0.8.3-BETA` ; cache `daggerborne-v77` (`?v=77`).
+- **Vérifications** : `npm run lint` OK (`23` fichiers JS), `npm test` OK (`86` tests), `npm run build` OK (`Static site ready`).
+- **APK** : généré et publié automatiquement par `.github/workflows/build-apk.yml` lors du push vers GitHub (tag `v0.8.3-beta`).
 
 ## [0.8.2-BETA] — 12 décembre 2026
 
@@ -24,7 +40,7 @@ La version de référence du projet est celle de `package.json` (`0.8.2-BETA`).
 
 ### Technique & vérifications
 
-- **Version** : `v.0.8.2-BETA` ; `DATA_VER` `v37`, cache `daggerborne-v75` (`?v=75`, précachant `./js/icons.js`).
+- **Version** : `v.0.8.2-BETA` ; `DATA_VER` `v37`, cache `daggerborne-v76` (`?v=76`, précachant `./js/icons.js`).
 - **Vérifications** : `npm run lint` OK (`23` fichiers JS), `npm test` OK (`78` tests), `npm run build` OK (`Static site ready`).
 - **APK** : généré et publié automatiquement par `.github/workflows/build-apk.yml` lors du push vers GitHub (tag `v0.8.2-beta`).
 

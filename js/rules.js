@@ -159,6 +159,8 @@ export function hasSpellcast(c, subclasses = []) {
   if (mcSubId) {
     const mcSub = subclasses?.find(s => s.id === mcSubId);
     if (mcSub?.spellcastTrait) return true;
+  } else if (c.multiclassClassId) {
+    if ((subclasses || []).some(s => s.classId === c.multiclassClassId && s.spellcastTrait)) return true;
   }
   return false;
 }
@@ -508,7 +510,7 @@ export function resolveBeastform(bfMeta, savedBf, beastforms = [], traits = {}) 
     const selectedBases = baseIds
       .map(id => beastforms.find(b => b.id === id && !b.hybrid && !b.evolved && b.trait !== 'variable' && b.tier <= (bfMeta.tier >= 4 ? 3 : 2)))
       .filter(Boolean);
-    const allowedTraits = new Set(['strength', ...selectedBases.map(b => b.trait).filter(t => t && t !== 'variable')]);
+    const allowedTraits = new Set(selectedBases.map(b => b.trait).filter(t => t && t !== 'variable'));
     const trait = (savedBf?.trait && allowedTraits.has(savedBf.trait))
       ? savedBf.trait
       : (selectedBases[0]?.trait || bfMeta.trait || 'strength');
@@ -875,8 +877,10 @@ function sanitizeInventoryItem(it) {
 function sanitizeCompanion(comp) {
   if (!isPlainObject(comp)) return null;
   const dice = typeof comp.dice === 'string' && ALLOWED_WEAPON_DICE.has(comp.dice.toLowerCase()) ? comp.dice.toLowerCase() : 'd6';
+  const ups = (Array.isArray(comp.upgrades) ? comp.upgrades : []).filter(x => typeof x === 'string').slice(0, 20);
   const stMax = clampNum(comp.stress?.max, 3, 1, 8);
-  const stCur = clampNum(comp.stress?.current, 0, 0, stMax);
+  const effStMax = Math.max(1, Math.min(12, stMax + ups.filter(u => u === 'resilient').length));
+  const stCur = clampNum(comp.stress?.current, 0, 0, effStMax);
   const exps = (Array.isArray(comp.experiences) ? comp.experiences : [])
     .filter(isPlainObject)
     .slice(0, 8)
@@ -891,7 +895,7 @@ function sanitizeCompanion(comp) {
     attackName: typeof comp.attackName === 'string' ? comp.attackName.slice(0, 120) : '',
     stress: { max: stMax, current: stCur },
     experiences: exps,
-    upgrades: (Array.isArray(comp.upgrades) ? comp.upgrades : []).filter(x => typeof x === 'string').slice(0, 20),
+    upgrades: ups,
   };
 }
 
@@ -1047,7 +1051,11 @@ export function sanitizeCharacter(rawObj, blankTemplate) {
   obj.level = clampNum(obj.level, 1, 1, 10);
   obj.proficiency = clampNum(obj.proficiency, 1, 1, 6);
   obj.evasion = clampNum(obj.evasion, 10, 0, 30);
-  obj.scars = clampNum(obj.scars, 0, 0, 6);
+  const lightBonus = Array.isArray(obj.companion?.upgrades)
+    ? obj.companion.upgrades.filter(u => u === 'light').length
+    : 0;
+  const maxHopeSlots = 6 + Math.min(6, lightBonus);
+  obj.scars = clampNum(obj.scars, 0, 0, maxHopeSlots);
   obj.shortRestsSinceLong = clampNum(obj.shortRestsSinceLong, 0, 0, 99);
   obj.subcardCount = clampNum(obj.subcardCount, 0, 0, 6);
   obj.multiclassed = Boolean(obj.multiclassed);
@@ -1062,7 +1070,7 @@ export function sanitizeCharacter(rawObj, blankTemplate) {
   const groups = {
     hp: { max: [6, 0, 12], current: [6, 0, 12], active: [6, 0, 12], unlocked: [0, 0, 12] },
     stress: { max: [6, 0, 12], current: [0, 0, 12], active: [6, 0, 12], unlocked: [0, 0, 12] },
-    hope: { max: [6, 0, 6], current: [2, 0, 6] },
+    hope: { max: [6, 0, 6], current: [2, 0, maxHopeSlots] },
     armorSlots: { max: [12, 0, 12], used: [0, 0, 12] },
     thresholds: { bonus: [0, -9, 20] },
     goldTrack: { handfuls: [0, 0, 10], bags: [0, 0, 10], chests: [0, 0, 1] },
@@ -1105,7 +1113,7 @@ export function sanitizeCharacter(rawObj, blankTemplate) {
   obj.stress.unlocked = Math.min(obj.stress.unlocked, 12 - obj.stress.active);
   obj.hp.current = Math.min(obj.hp.current, obj.hp.active + obj.hp.unlocked);
   obj.stress.current = Math.min(obj.stress.current, obj.stress.active + obj.stress.unlocked);
-  obj.hope.current = Math.min(obj.hope.current, obj.hope.max);
+  obj.hope.current = Math.min(obj.hope.current, obj.hope.max + Math.min(6, lightBonus));
 
   obj.experiences = (Array.isArray(obj.experiences) ? obj.experiences : [])
     .filter(isPlainObject)

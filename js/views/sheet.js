@@ -282,7 +282,7 @@ export async function render(main, params) {
             <span>Espoir : <b>${c.hope.current}</b>/${effHopeMax}</span>
             <span>Cicatrices : <b>${c.scars || 0}</b>
               <button class="dh-g-lock" data-scar="-1" title="Retirer 1 cicatrice" ${(c.scars || 0) <= 0 ? 'disabled' : ''}>−</button>
-              <button class="dh-g-lock" data-scar="1" title="Ajouter 1 cicatrice (barre 1 losange d'Espoir)" ${(c.scars || 0) >= 6 ? 'disabled' : ''}>+</button>
+              <button class="dh-g-lock" data-scar="1" title="Ajouter 1 cicatrice (barre 1 losange d'Espoir)" ${(c.scars || 0) >= totalHopePips ? 'disabled' : ''}>+</button>
             </span>
           </div>
           <div class="dh-hopetrack" title="Espoir — cliquez un losange">
@@ -555,7 +555,7 @@ export async function render(main, params) {
   else if (ui.more === 'background') tabBackground(body, c, { main });
   else if (ui.more === 'journal') tabJournal(body, c, { main });
 
-  bindAll(main, c, { main, params, weapons, armors, generalItems, thr, activeBf, traitBonusOf, effTrait, effEvasion, equipMods, compStats, armMax, effHopeMax, subclasses, transformations, transformationsFr });
+  bindAll(main, c, { main, params, weapons, armors, cards, generalItems, thr, activeBf, traitBonusOf, effTrait, effEvasion, equipMods, compStats, armMax, effHopeMax, subclasses, transformations, transformationsFr });
 
   /* B15 : restitue le focus et le scroll après re-render */
   if (focusSel) {
@@ -704,7 +704,15 @@ function bindAll(root, c, ctx) {
       const stoneskin = hasAncestryAbility(c, 'Stoneskin', 'Peau de pierre') ? 1 : 0;
       const wArmor = ctx?.equipMods?.armorScore || 0;
       const presArmor = ctx?.equipMods?.armorScorePresence ? Math.max(0, ctx?.effTrait?.('presence') || 0) : 0;
-      c.armorCard.baseScore = Math.max(0, Math.min(12, (parseInt(inp.value, 10) || 0) - stoneskin - wArmor - presArmor));
+      const nextBase = Math.max(0, Math.min(12, (parseInt(inp.value, 10) || 0) - stoneskin - wArmor - presArmor));
+      if (hasBareBonesActive(c, { weapons: ctx?.weapons, armors: ctx?.armors }) && nextBase > 0) {
+        inp.value = String(ctx?.armMax ?? 0);
+        toast(getLang() === 'en'
+          ? 'Bare Bones is active: equip armor via the picker to replace it.'
+          : 'Os nus actif : équipez une armure via le sélecteur pour la remplacer.');
+        return;
+      }
+      c.armorCard.baseScore = nextBase;
       refresh();
       return;
     }
@@ -1005,6 +1013,7 @@ function bindAll(root, c, ctx) {
       };
       c.armorId = def.id;
       toast(`« ${def.fr} » équipée — Score ${def.armorScore}, seuils ${def.major}/${def.severe}.`);
+      if (checkHandOverflowAfterEquip(c, ctx, () => render(main, params))) { saveChar(c); return; }
     }
     refresh();
   }));
@@ -1139,7 +1148,10 @@ function bindAll(root, c, ctx) {
     rollAttack(c.id, b.dataset.dhaAtk, {
       advantage: ui.atkAdv,
       disadvantage: ui.atkDis,
-      extraMod: bfBonus,
+      weapons: ctx.weapons,
+      armors: ctx.armors,
+      activeBf: ctx.activeBf,
+      equipMods: ctx.equipMods,
       extraLabel: bfBonus && ctx.activeBf ? ctx.activeBf.fr : '',
     });
   }));
@@ -1149,7 +1161,13 @@ function bindAll(root, c, ctx) {
       toast(t('sheetPompousBlocked'));
       return;
     }
-    rollDamage(c.id, b.dataset.dhaDmg, { crit: ui.atkCrit });
+    rollDamage(c.id, b.dataset.dhaDmg, {
+      crit: ui.atkCrit,
+      weapons: ctx.weapons,
+      armors: ctx.armors,
+      activeBf: ctx.activeBf,
+      equipMods: ctx.equipMods,
+    });
   }));
 
   $('#inv-add', root)?.addEventListener('click', () => {
@@ -1394,7 +1412,8 @@ function openDamageModal(c, thr, activeBf, onDone, armMaxOverride = null) {
     saveChar(c);
     back.remove();
     toast(`−${res.hpMarked} PV (${res.finalLabel})${res.armorSpent ? ' · 1 emplacement d’armure coché' : ''}.`);
-    if (activeBf && res.finalLevel >= 2) {
+    const hasFragile = !!activeBf?.features?.some(f => /fragile/i.test(`${f?.name || ''} ${f?.nameEn || ''}`));
+    if (hasFragile && res.finalLevel >= 2) {
       toast('Forme bestiale Fragile : vérifiez si vous quittez la forme (dégâts Majeurs+).');
     }
     onDone();
@@ -1455,10 +1474,11 @@ function openDeathMoveModal(c, onDone) {
     const r = await rollDice('1d12', { label: `Éviter la mort (Niv. ${c.level})` });
     if (!r) return;
     if (r.total <= c.level) {
-      c.scars = Math.min(6, (c.scars || 0) + 1);
-      c.hope.current = Math.min(c.hope.current, Math.max(0, 6 - c.scars));
+      const totalHopePips = 6 + (calcCompanionStats(c)?.hopeBonus || 0);
+      c.scars = Math.min(totalHopePips, (c.scars || 0) + 1);
+      c.hope.current = Math.min(c.hope.current, Math.max(0, totalHopePips - c.scars));
       saveChar(c);
-      toast(`Dé d'Espoir ${r.total} ≤ ${c.level} → +1 Cicatrice (${c.scars}/6) !`);
+      toast(`Dé d'Espoir ${r.total} ≤ ${c.level} → +1 Cicatrice (${c.scars}/${totalHopePips}) !`);
     } else {
       toast(`Dé d'Espoir ${r.total} > ${c.level} → Pas de cicatrice !`);
     }
@@ -1688,7 +1708,7 @@ function openRestModal(c, mode, onDone) {
     const fearRoll = 1 + Math.floor(Math.random() * 4);
     const fearGain = isLong ? fearRoll + pcCount : fearRoll;
     setState(s => {
-      s.fear = Math.min(30, (s.fear || 0) + fearGain);
+      s.fear = Math.min(12, (s.fear || 0) + fearGain);
       if (isLong) {
         s.encounter = s.encounter || { pcCount: 4, adj: {}, active: [], environmentId: null };
         s.encounter.pcCount = pcCount;
@@ -1697,7 +1717,9 @@ function openRestModal(c, mode, onDone) {
     logs.push(`+${fearGain} Peur (MJ)`);
     saveChar(c);
     back.remove();
-    toast(`${isLong ? 'Repos long' : 'Repos court'} appliqué${logs.length ? ' : ' + logs.join(' · ') : ''}.`);
+    toast(getLang() === 'en'
+      ? `${isLong ? 'Long rest' : 'Short rest'} applied${logs.length ? ': ' + logs.join(' · ') : ''}.`
+      : `${isLong ? 'Repos long' : 'Repos court'} appliqué${logs.length ? ' : ' + logs.join(' · ') : ''}.`);
     onDone();
   });
 }
@@ -1898,6 +1920,7 @@ function armorPicker(c, ctx, onDone) {
       saveChar(c);
       back.remove();
       toast(`« ${a.fr} » équipée — Score ${a.armorScore}, seuils ${a.major}/${a.severe}.`);
+      if (checkHandOverflowAfterEquip(c, ctx, onDone)) return;
       onDone();
     }));
   };
@@ -1913,6 +1936,7 @@ function armorPicker(c, ctx, onDone) {
   $('#ap-custom', sheet).addEventListener('click', () => {
     /* armure vierge : l'utilisateur remplit les champs manuellement */
     c.armorCard = { compendiumId: null, name: '', baseScore: 0, baseMajor: 0, baseSevere: 0, feature: '' };
+    c.armorId = null;
     saveChar(c);
     back.remove();
     toast('Armure personnalisée — remplissez les champs.');
@@ -2114,7 +2138,7 @@ async function tabCards(body, c, ctx) {
   /* prendre en main : si limite dynamique (5 ou 4 avec Harmonisée) atteinte, choisir laquelle ranger */
   const takeInHand = (dc) => {
     if (isPermanentVaultCard(dc.cardId)) { toast(t('sheetVitalityNoRecall')); return; }
-    if (inHand.length >= maxHand) { chooseCardToVault(c, dc, cards, update); return; }
+    if (inHand.length >= maxHand) { chooseCardToVault(c, dc, cards, update, maxHand); return; }
     dc.inHand = true; update();
   };
   $$('[data-toggle-hand]', body).forEach(b => b.addEventListener('click', () => {
@@ -2142,7 +2166,7 @@ async function tabCards(body, c, ctx) {
       else toast(`↻ « ${card.fr} » revient en main (gratuit)`);
       update();
     };
-    if (inHand.length >= maxHand) { chooseCardToVault(c, dc, cards, completeRecall); return; }
+    if (inHand.length >= maxHand) { chooseCardToVault(c, dc, cards, completeRecall, maxHand); return; }
     completeRecall();
   }));
   $$('[data-remove-card]', body).forEach(b => b.addEventListener('click', () => {
@@ -2289,8 +2313,8 @@ function tabFeatures(body, c, ctx) {
     const validBaseIds = hybridState.baseIds.filter(id => candidates.some(b => b.id === id)).slice(0, maxBases);
     hybridState.baseIds = validBaseIds;
     const selectedBases = validBaseIds.map(id => candidates.find(b => b.id === id)).filter(Boolean);
-    const allowedTraits = [...new Set(['strength', ...selectedBases.map(b => b.trait).filter(tr => tr && tr !== 'variable')])];
-    if (!allowedTraits.includes(hybridState.trait)) hybridState.trait = allowedTraits[0] || 'strength';
+    const allowedTraits = [...new Set(selectedBases.map(b => b.trait).filter(tr => tr && tr !== 'variable'))];
+    if (!allowedTraits.includes(hybridState.trait)) hybridState.trait = allowedTraits[0] || '';
     const advPool = [...new Set(selectedBases.flatMap(b => b.advantages || []))];
     hybridState.advs = hybridState.advs.filter(a => advPool.includes(a)).slice(0, maxAdv);
     if (!hybridState.advs.length && advPool.length) hybridState.advs = advPool.slice(0, maxAdv);
@@ -2336,13 +2360,13 @@ function tabFeatures(body, c, ctx) {
   const bfStressCost = pickedMeta?.hybrid ? (pickedMeta.tier >= 4 ? 3 : 2) : 1;
   const bfSection = isDruid ? `
     <div class="panel">
-      <div class="p-head"><span class="rb-lbl">${t('sheetBeastformLbl')}</span><span class="tag">${activeBf ? `Active : ${esc(activeBf.fr)}` : `Palier ≤ ${maxTier}`}</span></div>
+      <div class="p-head"><span class="rb-lbl">${t('sheetBeastformLbl')}</span><span class="tag">${activeBf ? `${getLang() === 'en' ? 'Active:' : 'Active :'} ${esc(activeBf.fr)}` : `${getLang() === 'en' ? 'Tier' : 'Palier'} ≤ ${maxTier}`}</span></div>
       ${activeBf ? `
         <div class="dh-bf-banner">
           <span><b>${esc(activeBf.fr)}</b> (${esc(activeBf.examples)}) — ${T.traits[activeBf.trait] || activeBf.trait} +${activeBf.traitBonus}, Évasion +${activeBf.evasionBonus}, Dégâts ${activeBf.dmgDice}${fmtBonus(activeBf.dmgBonus)} (${esc(L(activeBf.range))})${activeBf.advantages?.length ? ` · Avantages : ${esc(activeBf.advantages.join(', '))}` : ''}</span>
           <button class="btn ghost small" id="bf-exit">Quitter la forme</button>
         </div>
-        ${(activeBf.features || []).map(f => featureCardHTML(f, 'Forme bestiale', null, c)).join('')}
+        ${(activeBf.features || []).map(f => featureCardHTML(f, t('sheetBeastformLbl'), null, c)).join('')}
       ` : '<div class="rl-sub" style="margin-bottom:.45rem">' + t('sheetBeastformHint') + '</div>'}
       <div style="display:flex;gap:.45rem;flex-wrap:wrap;margin-top:.55rem;align-items:center">
         <select id="bf-pick" style="flex:1 1 200px;min-width:0;max-width:100%;width:100%;background:var(--panel-3);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:.4rem .5rem;font-size:.8rem">
@@ -2674,37 +2698,75 @@ function tabJournal(body, c, ctx) {
   }));
 }
 
-/* Fix 3 — invite : quelle carte ranger au caveau pour libérer une place en main ? */
-function chooseCardToVault(c, wanted, cards, onDone) {
+function checkHandOverflowAfterEquip(c, ctx, onDone) {
+  const newMax = calcMaxLoadout(c, { armors: ctx.armors, weapons: ctx.weapons });
+  const inHand = (c.domainCards || []).filter(x => x.inHand && !isPermanentVaultCard(x.cardId));
+  if (inHand.length <= newMax) return false;
+  const excess = inHand.length - newMax;
+  toast(getLang() === 'en'
+    ? `Hand limit lowered to ${newMax} — vault ${excess} card${excess > 1 ? 's' : ''}.`
+    : `Limite de main réduite à ${newMax} — rangez ${excess} carte${excess > 1 ? 's' : ''} au caveau.`);
+  if (ctx.cards) {
+    chooseCardToVault(c, null, ctx.cards, () => { saveChar(c); onDone(); }, newMax);
+    return true;
+  }
+  return false;
+}
+
+/* Fix 3 — invite : quelle(s) carte(s) ranger au caveau pour respecter la limite de main ? */
+function chooseCardToVault(c, wanted, cards, onDone, maxHandOverride = null) {
   const back = el(`<div class="modal-back" role="dialog" aria-modal="true"></div>`);
   const sheet = el(`<div class="modal-sheet dh-picker"></div>`);
   back.appendChild(sheet);
   document.body.appendChild(back);
   back.addEventListener('click', (e) => { if (e.target === back) back.remove(); });
-  const inHand = c.domainCards.filter(x => x.inHand && !isPermanentVaultCard(x.cardId));
-  sheet.innerHTML = `
-    <h3>${t('sheetHandFull')}</h3>
-    <div class="ms-meta">Pour prendre « ${esc(wanted ? (cards.find(x => x.id === wanted.cardId)?.fr || 'cette carte') : 'cette carte')} », choisissez une carte à ranger au caveau :</div>
-    <div class="wp-list">
-      ${inHand.map(dc => {
-        const cd = cards.find(x => x.id === dc.cardId);
-        if (!cd) return '';
-        return `<button class="inv-sug" data-vault="${esc(dc.cardId)}">
-          <span class="is-body"><span class="is-name">${esc(cd.fr)}</span>
-          <span class="is-sub">Niv. ${cd.level} · ranger au caveau</span></span>
-          <span class="is-add">↧</span>
-        </button>`;
-      }).join('')}
-    </div>
-    <div style="margin-top:.8rem;display:flex;gap:.5rem;justify-content:flex-end">
-      <button class="btn ghost" id="cv-cancel">${t('cancel')}</button>
-    </div>`;
-  $('#cv-cancel', sheet).addEventListener('click', () => back.remove());
-  $$('[data-vault]', sheet).forEach(b => b.addEventListener('click', () => {
-    const dc = c.domainCards.find(x => x.cardId === b.dataset.vault);
-    if (dc) dc.inHand = false;
-    if (wanted) wanted.inHand = true;
-    back.remove();
-    onDone();
-  }));
+  const maxHand = maxHandOverride ?? calcMaxLoadout(c);
+  const initialInHand = c.domainCards.filter(x => x.inHand && !isPermanentVaultCard(x.cardId));
+  const targetCount = wanted
+    ? Math.max(1, initialInHand.length - maxHand + 1)
+    : Math.max(0, initialInHand.length - maxHand);
+  if (targetCount === 0) { back.remove(); onDone(); return; }
+  const picked = new Set();
+  const wantedName = wanted ? (cards.find(x => x.id === wanted.cardId)?.fr || (getLang() === 'en' ? 'this card' : 'cette carte')) : '';
+  const draw = () => {
+    const remaining = Math.max(0, targetCount - picked.size);
+    const inHand = c.domainCards.filter(x => x.inHand && !isPermanentVaultCard(x.cardId) && !picked.has(x.cardId));
+    const meta = wanted
+      ? (getLang() === 'en'
+        ? `To take “${esc(wantedName)}”, choose ${remaining} card${remaining > 1 ? 's' : ''} to move to your vault:`
+        : `Pour prendre « ${esc(wantedName)} », choisissez ${remaining} carte${remaining > 1 ? 's' : ''} à ranger au caveau :`)
+      : (getLang() === 'en'
+        ? `Hand limit is ${maxHand} — choose ${remaining} card${remaining > 1 ? 's' : ''} to move to your vault:`
+        : `Limite de main : ${maxHand} — choisissez ${remaining} carte${remaining > 1 ? 's' : ''} à ranger au caveau :`);
+    sheet.innerHTML = `
+      <h3>${t('sheetHandFull')}</h3>
+      <div class="ms-meta">${meta}</div>
+      <div class="wp-list">
+        ${inHand.map(dc => {
+          const cd = cards.find(x => x.id === dc.cardId);
+          if (!cd) return '';
+          return `<button class="inv-sug" data-vault="${esc(dc.cardId)}">
+            <span class="is-body"><span class="is-name">${esc(cd.fr)}</span>
+            <span class="is-sub">${getLang() === 'en' ? `Lvl. ${cd.level} · move to vault` : `Niv. ${cd.level} · ranger au caveau`}</span></span>
+            <span class="is-add">↧</span>
+          </button>`;
+        }).join('')}
+      </div>
+      <div style="margin-top:.8rem;display:flex;gap:.5rem;justify-content:flex-end">
+        <button class="btn ghost" id="cv-cancel">${t('cancel')}</button>
+      </div>`;
+    $('#cv-cancel', sheet).addEventListener('click', () => back.remove());
+    $$('[data-vault]', sheet).forEach(b => b.addEventListener('click', () => {
+      picked.add(b.dataset.vault);
+      if (picked.size < targetCount) { draw(); return; }
+      for (const id of picked) {
+        const dc = c.domainCards.find(x => x.cardId === id);
+        if (dc) dc.inHand = false;
+      }
+      if (wanted) wanted.inHand = true;
+      back.remove();
+      onDone();
+    }));
+  };
+  draw();
 }

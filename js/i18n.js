@@ -431,7 +431,7 @@ const STRINGS = {
   sheetBeastformLbl: ['Forme bestiale', 'Beastform'],
   sheetCatalog: ['Catalogue', 'Catalog'],
   sheetClassAbility: ['Classe & aptitudes', 'Class & features'],
-  sheetCompanion: ['Compagnon animal', 'Animal companion'],
+  sheetCompanion: ['Compagnon animal', 'Animal Companion'],
   sheetCompanionBtn: ['Compagnon', 'Companion'],
   sheetCompanionStress: ['Stress du compagnon', 'Companion Stress'],
   sheetConsumable: ['Consommable', 'Consumable'],

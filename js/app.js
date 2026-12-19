@@ -1,5 +1,5 @@
 /* App bootstrap: router + shell + service worker + IndexedDB hydration */
-import { $, $$, esc, go, parseHash, registerRoute, T, initStorage, toast } from './core.js';
+import { $, $$, esc, go, parseHash, registerRoute, T, initStorage, toast, syncModalScrollLock } from './core.js';
 import { getLang, setLang } from './i18n.js';
 import { initUiTranslation } from './i18n-dom.js';
 import * as home from './views/home.js';
@@ -41,7 +41,7 @@ function buildShell() {
         <img src="assets/dpcgl-community-logo-light.png" alt="Daggerborne — Daggerheart Compatible">
         <span class="brand-copy">
           <span class="t">Daggerborne<span class="brand-badge" title="${getLang() === 'en' ? 'Daggerheart™ Compatible' : 'Compatible avec Daggerheart™'}">${getLang() === 'en' ? 'Daggerheart™ Compatible' : 'Compatible avec Daggerheart™'}</span></span>
-          <span class="brand-ver" title="Version 0.8.2-BETA">v.0.8.2-BETA</span>
+          <span class="brand-ver" title="Version 0.8.3-BETA">v.0.8.3-BETA</span>
         </span>
       </div>
       <span class="page-title" id="top-title"></span>
@@ -94,6 +94,7 @@ let lastRouteKey = null;
 async function route() {
   /* ferme d'éventuelles modales orphelines lors d'une navigation directe */
   document.querySelectorAll('.modal-back').forEach(m => m.remove());
+  syncModalScrollLock();
   const { path, param } = parseHash();
   const nextKey = `${path}:${param || ''}`;
   if (lastRouteKey !== null && lastRouteKey !== nextKey) window.scrollTo?.(0, 0);

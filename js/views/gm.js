@@ -123,7 +123,7 @@ async function drawFear(main, st) {
     }));
   };
   drawFearPips();
-  $('#fear-add', main).addEventListener('click', () => { setState(s => { s.fear = Math.min(30, s.fear + 1); }); drawFearPips(); });
+  $('#fear-add', main).addEventListener('click', () => { setState(s => { s.fear = Math.min(12, s.fear + 1); }); drawFearPips(); });
   $('#fear-rem', main).addEventListener('click', () => { setState(s => { s.fear = Math.max(0, s.fear - 1); }); drawFearPips(); });
   $('#fear-reset', main).addEventListener('click', () => { setState(s => { s.fear = 0; }); drawFearPips(); });
 

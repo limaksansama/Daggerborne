@@ -7,8 +7,8 @@
    - Dés standards : thème « nebula-gold-v2 » (marbré violet/indigo/bleu, chiffres dorés).
    - Bannière de résultat interactive : statut, gain d'Espoir, enchaînement dégâts. */
 
-import { $, el, esc, getState, setState, saveChar, getChar } from './core.js';
-import { calcDamageSpec, computeEquipmentModifiers, resolveWeaponCombatStats, calcCompanionStats } from './rules.js';
+import { $, el, esc, getState, setState, saveChar, getChar, data } from './core.js';
+import { calcDamageSpec, computeEquipmentModifiers, resolveWeaponCombatStats, calcCompanionStats, resolveBeastform } from './rules.js';
 
 import { t } from './i18n.js';
 let diceBox = null;
@@ -30,13 +30,24 @@ function siteOrigin() {
 function diceScale() {
   return window.innerWidth < 768 ? 4.5 : 5.5;
 }
+const INIT_TIMEOUT_MS = 8000;
+const ROLL_TIMEOUT_MS = 10000;
+
+function withTimeout(promise, ms, label = 'dice3d') {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${label} timeout after ${ms}ms`)), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
 async function ensureInit() {
   if (diceBox) return diceBox;
   if (!initPromise) {
     initPromise = (async () => {
       const mod = await import('./vendor/dice-box.es.min.js');
       const DiceBox = mod.default;
-      diceBox = new DiceBox({
+      const instance = new DiceBox({
         assetPath: 'assets/dice-box/',
         origin: siteOrigin(),
         theme: 'nebula-gold-v2',           /* thème par défaut : tous les jets hors Dualité */
@@ -50,7 +61,8 @@ async function ensureInit() {
         shadowTransparency: 0.45,
         preloadThemes: ['nebula-gold-v2', 'hope-v2', 'fear-v2'],
       });
-      await diceBox.init();
+      await withTimeout(instance.init(), INIT_TIMEOUT_MS, 'dice3d init');
+      diceBox = instance;
       /* le canvas .dice-box-canvas est stylé plein écran par app.css DÈS sa création
          (dice-box lit clientWidth/Height à l'init — un style après coup donnerait un
          monde physique de 300×150 et fausserait la lecture des faces).
@@ -59,7 +71,7 @@ async function ensureInit() {
       window.dispatchEvent(new Event('resize'));
       return diceBox;
     })();
-    initPromise.catch(() => { initPromise = null; });
+    initPromise.catch(() => { diceBox = null; initPromise = null; });
   }
   return initPromise;
 }
@@ -131,7 +143,7 @@ async function rollDuality({ mod = 0, label = '', charId = null, weaponUid = nul
           { sides: 12, qty: 1, theme: 'fear-v2' },
         ];
         if (hasAdvDis) diceReq.push({ sides: 6, qty: 1, theme: 'nebula-gold-v2' });
-        const rolls = await db.roll(diceReq);
+        const rolls = await withTimeout(db.roll(diceReq), ROLL_TIMEOUT_MS, 'dice3d roll');
         hope = safeValue(rolls[0], 12, rollNote);
         fear = safeValue(rolls[1], 12, rollNote);
         advVal = (hasAdvDis && advantage) ? safeValue(rolls[2], 6, rollNote) : 0;
@@ -170,7 +182,7 @@ async function rollDuality({ mod = 0, label = '', charId = null, weaponUid = nul
       c.updatedAt = Date.now();
     }
     setState(s => {
-      if (result === 'fear') s.fear = Math.min(30, s.fear + 1);
+      if (result === 'fear') s.fear = Math.min(12, s.fear + 1);
       s.rolls.unshift({ id: 'r' + Date.now(), t: Date.now(), hope, fear, mod, adv: advVal || null, dis: disVal || null, total, result, label: fullLabel, charName: c ? c.name : null });
       s.rolls = s.rolls.slice(0, 60);
     });
@@ -269,7 +281,7 @@ async function rollDice(notation, { label = '', critInfo = null } = {}) {
     if (use3d) {
       try {
         const db = await ensureInit();
-        rolls = await db.roll(dbPayload);
+        rolls = await withTimeout(db.roll(dbPayload), ROLL_TIMEOUT_MS, 'dice3d roll');
       } catch (err3d) {
         console.warn('rollDice 3D fallback:', err3d);
         rolls = [];
@@ -328,14 +340,36 @@ export async function rollCustomDamage({ qty = 1, dice = 'd6', bonus = 0, label 
   return rollDice(spec.normalNotation, { label });
 }
 
+async function resolveRollContext(c, opts = {}) {
+  let weapons = opts.weapons;
+  let armors = opts.armors;
+  let activeBf = opts.activeBf;
+  if (!weapons || !armors || (activeBf === undefined && c.beastform?.id)) {
+    const [catWeapons, catArmors, catBeastforms] = await Promise.all([
+      weapons ? Promise.resolve(weapons) : data('weapons').catch(() => []),
+      armors ? Promise.resolve(armors) : data('armors').catch(() => []),
+      activeBf === undefined && c.beastform?.id ? data('beastforms').catch(() => []) : Promise.resolve([]),
+    ]);
+    weapons = weapons || catWeapons;
+    armors = armors || catArmors;
+    if (activeBf === undefined) {
+      const bfMeta = c.beastform?.id ? catBeastforms.find(b => b.id === c.beastform.id) : null;
+      activeBf = resolveBeastform(bfMeta, c.beastform, catBeastforms, c.traits);
+    }
+  }
+  const equipMods = opts.equipMods || computeEquipmentModifiers(c, { weapons, armors });
+  return { weapons, armors, activeBf, equipMods };
+}
+
 /* ---------- jet de dégâts d'arme : Maîtrise × dé de l'arme + bonus (+ max des dés sur Critique) ---------- */
-export async function rollDamage(charId, weaponUid, { crit = false } = {}) {
+export async function rollDamage(charId, weaponUid, opts = {}) {
+  const { crit = false } = opts;
   const c = getChar(charId);
   if (!c) return null;
   const w = c.weapons?.find(x => x.uid === weaponUid) || c.weapons?.find(x => x.primary);
   if (!w) return null;
-  const equipMods = computeEquipmentModifiers(c);
-  const wStats = resolveWeaponCombatStats(c, w, { equipMods });
+  const rctx = await resolveRollContext(c, opts);
+  const wStats = resolveWeaponCombatStats(c, w, rctx);
   return rollCustomDamage({
     qty: c.proficiency,
     dice: w.dice || 'd6',
@@ -351,8 +385,8 @@ export async function rollAttack(charId, weaponUid, opts = {}) {
   if (!c) return null;
   const w = c.weapons?.find(x => x.uid === weaponUid);
   if (!w) return null;
-  const equipMods = computeEquipmentModifiers(c);
-  const wStats = resolveWeaponCombatStats(c, w, { equipMods });
+  const rctx = await resolveRollContext(c, opts);
+  const wStats = resolveWeaponCombatStats(c, w, rctx);
   const extraMod = parseInt(opts.extraMod, 10) || 0;
   const extraTxt = opts.extraLabel ? ` + ${opts.extraLabel}` : '';
   return rollDuality({
@@ -369,6 +403,6 @@ async function traitLabel(k) {
   return T.traits[k] || k;
 }
 
-export { rollDuality, rollDice };
+export { rollDuality, rollDice, withTimeout };
 export function isRolling() { return busy; }
 export function clear3d() { try { diceBox?.clear(); } catch (e) { /* noop */ } closeBanner(); }
