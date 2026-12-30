@@ -1,6 +1,7 @@
 /* Liste des personnages */
-import { $, $$, el, esc, go, getState, toast, data, importCharacterFromText, openPasteJsonModal, MAX_CHAR_IMPORT_BYTES } from '../core.js';
+import { $, $$, el, esc, go, getState, toast, data, duplicateChar, importCharacterFromText, openPasteJsonModal, MAX_CHAR_IMPORT_BYTES } from '../core.js';
 import { t } from '../i18n.js';
+import { uiIcon } from '../icons.js';
 
 export async function render(main, params) {
   main.classList.remove('wide');
@@ -28,20 +29,30 @@ export async function render(main, params) {
     const classes = needsClassLookup ? await data('classes') : [];
     for (const c of [...st.characters].sort((a, b) => b.updatedAt - a.updatedAt)) {
       const clsName = c.className || classes.find(x => x.id === c.classId)?.fr || '';
-      const card = el(`<button class="char-card" data-id="${esc(c.id)}">
-        <span class="ava">${c.portrait ? `<img src="${esc(c.portrait)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block">` : esc((c.name || '?')[0].toUpperCase())}</span>
-        <span class="cc-body">
-          <span class="cc-name">${esc(c.name || t('unnamed'))}</span>
-          <span class="cc-meta">
-            <span>${esc(clsName)}</span>
-            <span>${t('level')} ${c.level}</span>
-            <span>${esc(c.heritage || c.ancestry?.fr || '')}</span>
+      const row = el(`<div style="display:flex;align-items:stretch;gap:.45rem">
+        <button class="char-card" data-id="${esc(c.id)}" style="flex:1 1 auto;min-width:0;margin:0">
+          <span class="ava">${c.portrait ? `<img src="${esc(c.portrait)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block">` : esc((c.name || '?')[0].toUpperCase())}</span>
+          <span class="cc-body">
+            <span class="cc-name">${esc(c.name || t('unnamed'))}</span>
+            <span class="cc-meta">
+              <span>${esc(clsName)}</span>
+              <span>${t('level')} ${c.level}</span>
+              <span>${esc(c.heritage || c.ancestry?.fr || '')}</span>
+            </span>
+            <span class="cc-hp">♥ ${c.hp.current}/${c.hp.max} · ✦ ${c.hope.current} · ${t('stress')} ${c.stress.current}/${c.stress.max}</span>
           </span>
-          <span class="cc-hp">♥ ${c.hp.current}/${c.hp.max} · ✦ ${c.hope.current} · ${t('stress')} ${c.stress.current}/${c.stress.max}</span>
-        </span>
-      </button>`);
-      card.addEventListener('click', () => go('sheet', c.id));
-      list.appendChild(card);
+        </button>
+        <button type="button" class="icon-btn" data-dup="${esc(c.id)}" title="${esc(t('charsDuplicate'))}" aria-label="${esc(t('charsDuplicate'))}" style="align-self:center;flex:0 0 auto">${uiIcon('copy')}</button>
+      </div>`);
+      row.querySelector('.char-card').addEventListener('click', () => go('sheet', c.id));
+      row.querySelector('[data-dup]').addEventListener('click', () => {
+        const copy = duplicateChar(c.id);
+        if (copy) {
+          toast(t('charsDuplicated', { name: copy.name }));
+          render(main, params);
+        }
+      });
+      list.appendChild(row);
     }
   }
 

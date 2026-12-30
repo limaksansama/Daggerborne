@@ -189,7 +189,8 @@ async function validate(main, stepId) {
 async function stepClass(body) {
   const classes = await data('classes');
   const domains = await data('domains');
-  const sorted = [...classes].sort((a, b) => a.fr.localeCompare(b.fr, 'fr'));
+  const hideFan = !!getState()?.settings?.hideFanContent;
+  const sorted = [...classes].filter(c => !hideFan || !c.fan || c.id === wiz.classId).sort((a, b) => a.fr.localeCompare(b.fr, 'fr'));
   body.innerHTML = `<p class="page-sub" style="margin-bottom:.8rem">${t('createClassHint')}</p>
   <div class="choice-grid codex-choice-grid" id="grid"></div>`;
   const grid = $('#grid', body);
@@ -246,7 +247,8 @@ async function stepSubclass(body) {
 /* ================= STEP 3: ANCESTRY (avec Ascendance mixte SRD 2.0) ================= */
 async function stepAncestry(body) {
   const ancestries = await data('ancestries');
-  const sorted = [...ancestries].sort((a, b) => a.fr.localeCompare(b.fr, 'fr'));
+  const hideFan = !!getState()?.settings?.hideFanContent;
+  const sorted = [...ancestries].filter(a => !hideFan || !a.fan || a.id === wiz.ancestryId || a.id === wiz.ancestry2Id).sort((a, b) => a.fr.localeCompare(b.fr, 'fr'));
   const a1 = ancestries.find(x => x.id === wiz.ancestryId);
   const a2 = ancestries.find(x => x.id === wiz.ancestry2Id);
 
@@ -340,7 +342,8 @@ async function stepAncestry(body) {
 /* ================= STEP 4: COMMUNITY ================= */
 async function stepCommunity(body) {
   const communities = await data('communities');
-  const sorted = [...communities].sort((a, b) => a.fr.localeCompare(b.fr, 'fr'));
+  const hideFan = !!getState()?.settings?.hideFanContent;
+  const sorted = [...communities].filter(c => !hideFan || !c.fan || c.id === wiz.communityId).sort((a, b) => a.fr.localeCompare(b.fr, 'fr'));
   body.innerHTML = `<p class="page-sub" style="margin-bottom:.8rem">La communauté représente la culture dans laquelle votre personnage a grandi : elle accorde une aptitude.</p>
   <div class="choice-grid codex-choice-grid" id="grid"></div>`;
   const grid = $('#grid', body);
@@ -543,7 +546,8 @@ async function stepCards(body) {
   const cards = await data('domainCards');
   const domains = await data('domains');
   const cl = classes.find(c => c.id === wiz.classId);
-  const lvl1 = cards.filter(c => c.level === 1 && cl.domains.includes(c.domain))
+  const hideFan = !!getState()?.settings?.hideFanContent;
+  const lvl1 = cards.filter(c => c.level === 1 && cl.domains.includes(c.domain) && (!hideFan || !c.fan || wiz.cardIds.includes(c.id)))
     .sort((a, b) => a.domain.localeCompare(b.domain) || a.fr.localeCompare(b.fr, 'fr'));
 
   body.innerHTML = `

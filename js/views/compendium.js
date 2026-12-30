@@ -19,7 +19,15 @@ const TABS = () => [
   { id: 'environments', label: 'Environnements', icon: uiIcon('environments') },
   { id: 'transformations', label: 'Transformations', icon: uiIcon('transformation') },
 ];
-let ui = { tab: 'cards', q: '', domain: null, tier: null, itemType: null };
+let ui = { tab: 'cards', q: '', domain: null, tier: null, itemType: null, source: null };
+const FAN_TABS = new Set(['cards', 'items', 'classes', 'ancestries', 'communities']);
+const activeSource = () => ui.source || (getState()?.settings?.hideFanContent ? 'official' : 'all');
+const matchSource = (entry) => {
+  const src = activeSource();
+  if (src === 'official') return !entry.fan;
+  if (src === 'fan') return !!entry.fan;
+  return true;
+};
 let advShown = 60; /* pagination des adversaires : 60 par lot, plus de limite cachée */
 let renderSeq = 0;
 const CAMPAIGN_LABELS = { everyday: 'Quotidien', western: 'Western', monster: 'Chasse' };
@@ -172,6 +180,17 @@ async function drawSubfilters(main, seq) {
       sf.appendChild(el(`<button class="filter-chip ${ui.tier === t ? 'active' : ''}" data-tier="${t}">${T.tiers[t]}</button>`));
     }
   }
+  if (FAN_TABS.has(ui.tab)) {
+    const cur = activeSource();
+    for (const [v, key] of [['all', 'cmpSourceAll'], ['official', 'cmpSourceOfficial'], ['fan', 'cmpSourceFan']]) {
+      sf.appendChild(el(`<button class="filter-chip ${cur === v ? 'active' : ''}" data-source="${v}">${esc(t(key))}</button>`));
+    }
+    $$('[data-source]', sf).forEach(b => b.addEventListener('click', () => {
+      ui.source = b.dataset.source;
+      advShown = 60;
+      render(main);
+    }));
+  }
   $$('[data-dom]', sf).forEach(b => b.addEventListener('click', () => { ui.domain = b.dataset.dom || null; render(main); }));
   $$('[data-tier]', sf).forEach(b => b.addEventListener('click', () => { ui.tier = b.dataset.tier ? +b.dataset.tier : null; advShown = 60; render(main); }));
 }
@@ -197,7 +216,7 @@ async function listResults(main, seq = renderSeq) {
   if (ui.tab === 'cards') {
     const [cards, domains] = await Promise.all([data('domainCards'), data('domains')]);
     if (stale()) return;
-    let list = cards.filter(c => (!ui.domain || c.domain === ui.domain));
+    let list = cards.filter(c => (!ui.domain || c.domain === ui.domain) && matchSource(c));
     if (q) list = list.filter(c => (c.fr + ' ' + c.en + ' ' + c.desc).toLowerCase().includes(q));
     list = list.sort((a, b) => a.domain.localeCompare(b.domain) || a.level - b.level);
     res.insertAdjacentHTML('beforeend', `<p class="page-sub">${list.length} carte(s)</p>`);
@@ -212,7 +231,7 @@ async function listResults(main, seq = renderSeq) {
   } else if (ui.tab === 'items') {
     const items = await data('generalItems');
     if (stale()) return;
-    let list = items.filter(i => (!ui.itemType || i.type === ui.itemType));
+    let list = items.filter(i => (!ui.itemType || i.type === ui.itemType) && matchSource(i));
     if (q) list = list.filter(i => (i.fr + ' ' + i.en + ' ' + (i.descFr || '') + ' ' + (i.descEn || '')).toLowerCase().includes(q));
     list = list.sort((a, b) => a.fr.localeCompare(b.fr, 'fr'));
     res.insertAdjacentHTML('beforeend', `<p class="page-sub">${list.length} objet(s) — matériel de base, butin magique et consommables du SRD 2.0${list.some(i => i.fan) ? ' + Hope & Fear' : ''}</p>`);
@@ -227,7 +246,7 @@ async function listResults(main, seq = renderSeq) {
   } else if (ui.tab === 'classes') {
     const [classes, domains] = await Promise.all([data('classes'), data('domains')]);
     if (stale()) return;
-    let list = [...classes].sort((a, b) => a.fr.localeCompare(b.fr, 'fr'));
+    let list = [...classes].filter(matchSource).sort((a, b) => a.fr.localeCompare(b.fr, 'fr'));
     if (q) list = list.filter(c => (c.fr + ' ' + c.desc).toLowerCase().includes(q));
     res.insertAdjacentHTML('beforeend', `<p class="page-sub">${list.length} classe(s) — cartes de classe du SRD 2.0</p>`);
     const grid = el('<div class="codex-grid"></div>');
@@ -242,7 +261,7 @@ async function listResults(main, seq = renderSeq) {
       }));
     }
   } else if (ui.tab === 'ancestries') {
-    const list = (await data('ancestries')).sort((a, b) => a.fr.localeCompare(b.fr, 'fr'));
+    const list = (await data('ancestries')).filter(matchSource).sort((a, b) => a.fr.localeCompare(b.fr, 'fr'));
     if (stale()) return;
     const f = q ? list.filter(a => (a.fr + a.desc).toLowerCase().includes(q)) : list;
     res.insertAdjacentHTML('beforeend', `<p class="page-sub">${f.length} ascendance(s) — cartes d'ascendance du SRD 2.0</p>`);
@@ -257,7 +276,7 @@ async function listResults(main, seq = renderSeq) {
       }));
     }
   } else if (ui.tab === 'communities') {
-    const list = (await data('communities')).sort((a, b) => a.fr.localeCompare(b.fr, 'fr'));
+    const list = (await data('communities')).filter(matchSource).sort((a, b) => a.fr.localeCompare(b.fr, 'fr'));
     if (stale()) return;
     const f = q ? list.filter(c => (c.fr + c.desc).toLowerCase().includes(q)) : list;
     res.insertAdjacentHTML('beforeend', `<p class="page-sub">${f.length} communauté(s) — cartes de communauté du SRD 2.0</p>`);

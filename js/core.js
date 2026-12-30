@@ -24,17 +24,54 @@ export const toast = (msg, durationMs = 2600) => {
   return node;
 };
 
-/* Verrou de défilement de l'arrière-plan tant qu'une modale (.modal-back) est ouverte. */
-export function syncModalScrollLock() {
-  if (typeof document === 'undefined' || !document.body?.classList) return;
-  document.body.classList.toggle('modal-open', !!document.querySelector('.modal-back'));
+let modalBackPushed = false;
+
+function hasNonLevelUpModal() {
+  if (typeof document === 'undefined') return false;
+  return [...document.querySelectorAll('.modal-back')].some(m => !m.querySelector('.dh-lvlup'));
 }
 
-/* Piège de focus commun à toutes les surcouches (.modal-back) : Tab ne sort plus
-   de la modale au lieu de filer dans la page derrière. */
+/* Verrou de défilement de l'arrière-plan + interception globale du bouton Retour Android
+   tant qu'une modale (.modal-back hors level-up) est ouverte. */
+export function syncModalScrollLock() {
+  if (typeof document === 'undefined' || !document.body?.classList) return;
+  const anyModal = !!document.querySelector('.modal-back');
+  document.body.classList.toggle('modal-open', anyModal);
+  const nonLu = hasNonLevelUpModal();
+  if (nonLu && !modalBackPushed && typeof history !== 'undefined' && typeof history.pushState === 'function') {
+    try {
+      if (!history.state?.dhModal && !history.state?.dhLvl) {
+        history.pushState({ dhModal: 1 }, '');
+        modalBackPushed = true;
+      }
+    } catch (e) { /* noop */ }
+  }
+}
+
+/* Piège de focus commun à toutes les surcouches (.modal-back) + fermeture sur Retour Android. */
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
   if (typeof MutationObserver !== 'undefined' && document.body) {
     new MutationObserver(syncModalScrollLock).observe(document.body, { childList: true });
+  }
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('popstate', () => {
+      const modals = [...document.querySelectorAll('.modal-back')];
+      const top = modals[modals.length - 1];
+      if (!top) {
+        modalBackPushed = false;
+        return;
+      }
+      /* Le wizard de montée de niveau gère son propre historique multi-étapes. */
+      if (top.querySelector('.dh-lvlup')) return;
+      modalBackPushed = false;
+      const cancelBtn = top.querySelector('#cm-no, #cm-cancel, [data-cancel]');
+      if (cancelBtn && typeof cancelBtn.click === 'function') {
+        cancelBtn.click();
+      } else {
+        top.remove();
+      }
+      syncModalScrollLock();
+    });
   }
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Tab') return;
@@ -105,7 +142,8 @@ function defaultState() {
     fear: 0,
     countdowns: [],
     encounter: { pcCount: 4, adj: {}, active: [], environmentId: null },
-    settings: { diceAnim: true, massiveDamageRule: false },
+    savedEncounters: [],
+    settings: { diceAnim: true, massiveDamageRule: false, wakeLock: false, hideFanContent: false },
   };
 }
 
@@ -175,6 +213,7 @@ export function sanitizeEncounterInst(inst) {
     atkName: typeof inst.atkName === 'string' ? inst.atkName.slice(0, 120) : '',
     atkDamage: typeof inst.atkDamage === 'string' ? inst.atkDamage.slice(0, 60) : '',
     conditions: (Array.isArray(inst.conditions) ? inst.conditions : []).filter(x => typeof x === 'string').slice(0, 12).map(x => x.slice(0, 40)),
+    notes: typeof inst.notes === 'string' ? inst.notes.slice(0, 400) : '',
   };
   const qty = clampInt(inst.qty, 1, 1, 20);
   if (qty > 1) out.qty = qty;
@@ -201,12 +240,47 @@ export function sanitizeEncounter(enc) {
     }
     if (active.length >= 100) break;
   }
-  return {
+  const out = {
     pcCount: clampInt(enc.pcCount, 4, 1, 10),
     adj: cleanAdj,
     active,
     environmentId: typeof enc.environmentId === 'string' ? enc.environmentId.slice(0, 120) : null,
   };
+  if (typeof enc.savedId === 'string' && enc.savedId.trim()) {
+    out.savedId = enc.savedId.trim().slice(0, 80);
+  }
+  return out;
+}
+
+export const MAX_SAVED_ENCOUNTERS = 60;
+
+export function sanitizeSavedEncounter(raw) {
+  if (!isPlainObject(raw)) return null;
+  const name = typeof raw.name === 'string' ? raw.name.trim().slice(0, 80) : '';
+  if (!name) return null;
+  const id = (typeof raw.id === 'string' && raw.id.trim()) ? raw.id.trim().slice(0, 80) : uid();
+  const updatedAt = (typeof raw.updatedAt === 'number' && Number.isFinite(raw.updatedAt) && raw.updatedAt >= 0)
+    ? Math.trunc(raw.updatedAt)
+    : Date.now();
+  const srcEnc = isPlainObject(raw.encounter) ? raw.encounter : raw;
+  const enc = sanitizeEncounter(srcEnc);
+  delete enc.savedId;
+  return { id, name, updatedAt, encounter: enc };
+}
+
+export function sanitizeSavedEncounters(list) {
+  if (!Array.isArray(list)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const raw of list) {
+    const clean = sanitizeSavedEncounter(raw);
+    if (!clean) continue;
+    if (seen.has(clean.id)) clean.id = uid();
+    seen.add(clean.id);
+    out.push(clean);
+    if (out.length >= MAX_SAVED_ENCOUNTERS) break;
+  }
+  return out;
 }
 
 function sanitizeSettings(st) {
@@ -215,6 +289,8 @@ function sanitizeSettings(st) {
   return {
     diceAnim: st.diceAnim !== false,
     massiveDamageRule: Boolean(st.massiveDamageRule),
+    wakeLock: Boolean(st.wakeLock),
+    hideFanContent: Boolean(st.hideFanContent),
   };
 }
 
@@ -238,6 +314,7 @@ function normalizeState(raw) {
     fear: clampInt(s.fear, 0, 0, 12),
     countdowns: Array.isArray(s.countdowns) ? s.countdowns.map(sanitizeCountdown).filter(Boolean).slice(0, 40) : [],
     encounter: sanitizeEncounter(s.encounter),
+    savedEncounters: sanitizeSavedEncounters(s.savedEncounters),
     settings: sanitizeSettings(s.settings),
   };
 }
@@ -465,6 +542,17 @@ export function importFullBackupFromText(rawText, mode = 'merge') {
       if (Number.isFinite(payload.fear) && s.fear === 0) {
         s.fear = clampInt(payload.fear, 0, 0, 12);
       }
+      if (Array.isArray(payload.savedEncounters) && payload.savedEncounters.length) {
+        s.savedEncounters = Array.isArray(s.savedEncounters) ? s.savedEncounters : [];
+        for (const inc of sanitizeSavedEncounters(payload.savedEncounters)) {
+          const idx = s.savedEncounters.findIndex(x => x.id === inc.id);
+          if (idx >= 0) {
+            if (inc.updatedAt >= (s.savedEncounters[idx].updatedAt || 0)) s.savedEncounters[idx] = inc;
+          } else if (s.savedEncounters.length < MAX_SAVED_ENCOUNTERS) {
+            s.savedEncounters.push(inc);
+          }
+        }
+      }
     });
   }
   return { added, updated, total: state.characters.length };
@@ -555,6 +643,21 @@ export function saveChar(c) {
   const i = state.characters.findIndex(x => x.id === c.id);
   if (i >= 0) state.characters[i] = c; else state.characters.push(c);
   save();
+}
+export function duplicateChar(id) {
+  const src = getChar(id);
+  if (!src) return null;
+  const copy = JSON.parse(JSON.stringify(src));
+  const suffix = getLang() === 'en' ? ' (copy)' : ' (copie)';
+  const baseName = (copy.name || (getLang() === 'en' ? 'Unnamed' : 'Sans nom')).trim();
+  copy.id = uid();
+  copy.name = (baseName.slice(0, 100 - suffix.length) + suffix).trim();
+  copy.createdAt = Date.now();
+  copy.updatedAt = Date.now();
+  const clean = ensureCharacter(copy);
+  state.characters.push(clean);
+  save();
+  return clean;
 }
 
 /* Fix 3 — limite dynamique de cartes en main (5 par défaut, ou 4 avec Harmonisée) + caveau permanent (Vitalité).

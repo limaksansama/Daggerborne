@@ -52,6 +52,14 @@ export async function render(main, params) {
         <input type="checkbox" id="opt-dice3d" ${st.settings?.diceAnim !== false ? 'checked' : ''} style="margin-top:.2rem;accent-color:var(--golden)">
         <span><b style="color:var(--text)">Animations des dés 3D</b><br>Affiche les lancers physiques 3D à l'écran (désactivez pour des jets instantanés sur tablette ancienne).</span>
       </label>
+      <label style="display:flex;align-items:flex-start;gap:.6rem;cursor:pointer;font-size:.86rem;color:var(--text-dim)">
+        <input type="checkbox" id="opt-wakelock" ${st.settings?.wakeLock ? 'checked' : ''} style="margin-top:.2rem;accent-color:var(--golden)" ${(typeof navigator === 'undefined' || !('wakeLock' in navigator)) ? 'disabled' : ''}>
+        <span><b style="color:var(--text)">${esc(t('setWakeLockTitle'))}</b><br>${esc(t('setWakeLockDesc'))}${(typeof navigator === 'undefined' || !('wakeLock' in navigator)) ? ` <em>(${esc(t('setWakeLockUnsupported'))})</em>` : ''}</span>
+      </label>
+      <label style="display:flex;align-items:flex-start;gap:.6rem;cursor:pointer;font-size:.86rem;color:var(--text-dim)">
+        <input type="checkbox" id="opt-hidefan" ${st.settings?.hideFanContent ? 'checked' : ''} style="margin-top:.2rem;accent-color:var(--golden)">
+        <span><b style="color:var(--text)">${esc(t('setHideFanTitle'))}</b><br>${esc(t('setHideFanDesc'))}</span>
+      </label>
     </div>
 
     <div class="section-title">À propos</div>
@@ -182,6 +190,15 @@ export async function render(main, params) {
     setState(s => { s.settings = s.settings || {}; s.settings.diceAnim = e.target.checked; });
     toast(e.target.checked ? 'Dés 3D activés.' : 'Dés 3D désactivés (jets instantanés).');
   });
+  $('#opt-wakelock', main)?.addEventListener('change', (e) => {
+    setState(s => { s.settings = s.settings || {}; s.settings.wakeLock = e.target.checked; });
+    window.dispatchEvent(new CustomEvent('dh:wakelock'));
+    toast(e.target.checked ? t('setWakeLockOn') : t('setWakeLockOff'));
+  });
+  $('#opt-hidefan', main)?.addEventListener('change', (e) => {
+    setState(s => { s.settings = s.settings || {}; s.settings.hideFanContent = e.target.checked; });
+    toast(e.target.checked ? t('setHideFanOn') : t('setHideFanOff'));
+  });
   $('#wipe', main).addEventListener('click', () => {
     setState(s => { s.rolls = []; });
     toast(t('setRollsCleared'));
@@ -189,7 +206,7 @@ export async function render(main, params) {
   });
   $('#wipe-all', main).addEventListener('click', async () => {
     if (!await confirmModal(t('setWipeConfirm'), { danger: true })) return;
-    setState(s => { s.characters = []; s.rolls = []; s.fear = 0; s.countdowns = []; s.encounter = { pcCount: 4, adj: {}, active: [], environmentId: null }; });
+    setState(s => { s.characters = []; s.rolls = []; s.fear = 0; s.countdowns = []; s.encounter = { pcCount: 4, adj: {}, active: [], environmentId: null }; s.savedEncounters = []; });
     toast(t('setWiped'));
     render(main, params);
   });

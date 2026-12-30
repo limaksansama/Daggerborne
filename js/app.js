@@ -1,5 +1,5 @@
 /* App bootstrap: router + shell + service worker + IndexedDB hydration */
-import { $, $$, esc, go, parseHash, registerRoute, T, initStorage, toast, syncModalScrollLock } from './core.js';
+import { $, $$, esc, go, parseHash, registerRoute, T, initStorage, getState, toast, syncModalScrollLock } from './core.js';
 import { getLang, setLang } from './i18n.js';
 import { initUiTranslation } from './i18n-dom.js';
 import * as home from './views/home.js';
@@ -41,7 +41,7 @@ function buildShell() {
         <img src="assets/dpcgl-community-logo-light.png" alt="Daggerborne — Daggerheart Compatible">
         <span class="brand-copy">
           <span class="t">Daggerborne<span class="brand-badge" title="${getLang() === 'en' ? 'Daggerheart™ Compatible' : 'Compatible avec Daggerheart™'}">${getLang() === 'en' ? 'Daggerheart™ Compatible' : 'Compatible avec Daggerheart™'}</span></span>
-          <span class="brand-ver" title="Version 0.8.3-BETA">v.0.8.3-BETA</span>
+          <span class="brand-ver" title="Version 0.8.4-BETA">v.0.8.4-BETA</span>
         </span>
       </div>
       <span class="page-title" id="top-title"></span>
@@ -119,8 +119,35 @@ initFab(); /* lanceur de dés flottant (d12 Espoir/Peur) */
 document.documentElement.lang = getLang();
 window.addEventListener('hashchange', route);
 
+/* ---------- Wake Lock (garder l'écran allumé en jeu) ---------- */
+let wakeLockSentinel = null;
+async function syncWakeLock() {
+  const want = !!getState()?.settings?.wakeLock;
+  if (!want) {
+    if (wakeLockSentinel) {
+      try { await wakeLockSentinel.release(); } catch (e) { /* noop */ }
+      wakeLockSentinel = null;
+    }
+    return;
+  }
+  if (typeof navigator === 'undefined' || !navigator.wakeLock?.request) return;
+  if (document.visibilityState !== 'visible' || wakeLockSentinel) return;
+  try {
+    const sentinel = await navigator.wakeLock.request('screen');
+    wakeLockSentinel = sentinel;
+    sentinel.addEventListener?.('release', () => {
+      if (wakeLockSentinel === sentinel) wakeLockSentinel = null;
+    });
+  } catch (e) { /* permission refusée ou mode économie d'énergie */ }
+}
+window.addEventListener('dh:wakelock', syncWakeLock);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') syncWakeLock();
+});
+
 (async () => {
   await initStorage();
+  await syncWakeLock();
   await route();
   document.getElementById('splash')?.classList.add('hide');
 })();

@@ -36,6 +36,41 @@ const MTABS = () => [
   { id: 'bag', label: t('sheetTabBagGold') },
 ];
 let ui = { mtab: 'combat', more: 'cards', atkAdv: false, atkDis: false, atkCrit: false };
+const MAX_SHEET_UNDO = 12;
+const sheetUndo = new Map();
+function pushSheetUndo(c, labelKey) {
+  if (!c?.id) return;
+  const list = sheetUndo.get(c.id) || [];
+  list.push({
+    labelKey,
+    snap: {
+      hp: { ...c.hp },
+      stress: { ...c.stress },
+      armorSlots: { ...c.armorSlots },
+      hope: { ...c.hope },
+      scars: c.scars || 0,
+      goldTrack: { ...c.goldTrack },
+    },
+  });
+  if (list.length > MAX_SHEET_UNDO) list.shift();
+  sheetUndo.set(c.id, list);
+}
+function popSheetUndo(c) {
+  const list = sheetUndo.get(c?.id);
+  if (!list?.length) return null;
+  const entry = list.pop();
+  if (entry.snap.hp) c.hp = { ...entry.snap.hp };
+  if (entry.snap.stress) c.stress = { ...entry.snap.stress };
+  if (entry.snap.armorSlots) c.armorSlots = { ...entry.snap.armorSlots };
+  if (entry.snap.hope) c.hope = { ...entry.snap.hope };
+  c.scars = entry.snap.scars || 0;
+  if (entry.snap.goldTrack) c.goldTrack = { ...entry.snap.goldTrack };
+  return entry;
+}
+function peekSheetUndo(c) {
+  const list = sheetUndo.get(c?.id);
+  return list?.length ? list[list.length - 1] : null;
+}
 const CAMPAIGN_LABELS = { everyday: 'Quotidien', western: 'Western', monster: 'Chasse' };
 const fmtBonus = (b) => {
   const n = parseInt(b, 10) || 0;
@@ -160,6 +195,12 @@ export async function render(main, params) {
 
     <!-- ===== Barre d'outils ===== -->
     <div class="dh-actions">
+      ${(() => {
+        const lastUndo = peekSheetUndo(c);
+        return lastUndo
+          ? `<button class="btn ghost small" id="btn-undo" title="${esc(t('sheetUndoTitle', { label: t(lastUndo.labelKey) }))}">${t('sheetUndoBtn')}</button>`
+          : '';
+      })()}
       <span class="dh-sp"></span>
       <button class="btn ghost small" id="rest-short" title="${esc(t('restShortTitle'))}">${t('restShortBtn')}</button>
       <button class="btn ghost small" id="rest-long" title="${esc(t('restLongTitle'))}">${t('restLongBtn')}</button>
@@ -623,6 +664,13 @@ function bindAll(root, c, ctx) {
   const { main, params } = ctx;
   const refresh = () => { saveChar(c); render(main, params); };
 
+  $('#btn-undo', root)?.addEventListener('click', () => {
+    const entry = popSheetUndo(c);
+    if (!entry) return;
+    toast(t('sheetUndone', { label: t(entry.labelKey) }));
+    refresh();
+  });
+
   /* --- portrait du personnage (redimensionné côté client pour localStorage) --- */
   const portBox = $('#dh-portrait', root);
   const portIn = $('#portrait-file', root);
@@ -745,6 +793,7 @@ function bindAll(root, c, ctx) {
       toast(`Emplacement verrouillé — dépasse votre valeur d'armure active (${ctx.armMax}).`);
       return;
     }
+    pushSheetUndo(c, 'sheetUndoArmor');
     c.armorSlots.used = (i < c.armorSlots.used) ? i : i + 1;
     refresh();
   }));
@@ -762,6 +811,7 @@ function bindAll(root, c, ctx) {
       toast('Emplacement verrouillé — débloquez une case avec + ou lors de la montée de niveau.');
       return;
     }
+    pushSheetUndo(c, 'sheetUndoHp');
     c.hp.current = (i < c.hp.current) ? i : i + 1;
     syncMaxes(c); refresh();
   }));
@@ -771,24 +821,29 @@ function bindAll(root, c, ctx) {
       toast('Emplacement verrouillé — débloquez une case avec + ou lors de la montée de niveau.');
       return;
     }
+    pushSheetUndo(c, 'sheetUndoStress');
     c.stress.current = (i < c.stress.current) ? i : i + 1;
     syncMaxes(c); refresh();
   }));
   $$('[data-hp-slot]', root).forEach(b => b.addEventListener('click', () => {
     const d = +b.dataset.hpSlot;
+    pushSheetUndo(c, 'sheetUndoHp');
     c.hp.unlocked = Math.max(0, Math.min(12 - c.hp.active, (c.hp.unlocked || 0) + d));
     syncMaxes(c); refresh();
   }));
   $$('[data-st-slot]', root).forEach(b => b.addEventListener('click', () => {
     const d = +b.dataset.stSlot;
+    pushSheetUndo(c, 'sheetUndoStress');
     c.stress.unlocked = Math.max(0, Math.min(12 - c.stress.active, (c.stress.unlocked || 0) + d));
     syncMaxes(c); refresh();
   }));
   $('[data-hlock]', root)?.addEventListener('click', () => {
+    pushSheetUndo(c, 'sheetUndoHp');
     c.hp.unlocked = Math.max(0, Math.min(c.hp.unlocked, c.hp.current - c.hp.active));
     syncMaxes(c); refresh();
   });
   $('[data-slock]', root)?.addEventListener('click', () => {
+    pushSheetUndo(c, 'sheetUndoStress');
     c.stress.unlocked = Math.max(0, Math.min(c.stress.unlocked, c.stress.current - c.stress.active));
     syncMaxes(c); refresh();
   });
@@ -811,12 +866,14 @@ function bindAll(root, c, ctx) {
       toast('Emplacement condamné par une cicatrice.');
       return;
     }
+    pushSheetUndo(c, 'sheetUndoHope');
     c.hope.current = (i < c.hope.current) ? i : i + 1;
     refresh();
   }));
   $$('[data-scar]', root).forEach(b => b.addEventListener('click', () => {
     const d = +b.dataset.scar;
     const totalPips = 6 + (ctx?.compStats?.hopeBonus || 0);
+    pushSheetUndo(c, 'sheetUndoScars');
     c.scars = Math.max(0, Math.min(totalPips, (c.scars || 0) + d));
     c.hope.current = Math.min(c.hope.current, Math.max(0, totalPips - c.scars));
     refresh();
@@ -839,6 +896,7 @@ function bindAll(root, c, ctx) {
     const [g, idx] = p.dataset.goldpip.split(':');
     const i = +idx;
     const cur = c.goldTrack[g];
+    pushSheetUndo(c, 'sheetUndoGold');
     c.goldTrack[g] = (i + 1 === cur) ? i : i + 1; // re-clic sur la dernière remplie la vide
     /* remplissage complet d'un palier → conversion immédiate vers le palier supérieur (sans dépasser le plafond) */
     if (g === 'handfuls' && c.goldTrack.handfuls >= 10 && c.goldTrack.bags < 10) { c.goldTrack.handfuls -= 10; c.goldTrack.bags++; toast('10 poignées → 1 sac.'); }
@@ -849,6 +907,7 @@ function bindAll(root, c, ctx) {
   $$('[data-goldbtn]', root).forEach(b => b.addEventListener('click', () => {
     const [g, d] = b.dataset.goldbtn.split(':');
     const max = g === 'chests' ? 1 : 10;
+    pushSheetUndo(c, 'sheetUndoGold');
     let v = c.goldTrack[g] + (+d);
     if (v > max) { // report automatique au palier supérieur
       if (g === 'handfuls' && c.goldTrack.bags < 10) { c.goldTrack.bags++; v = 1; toast('10 poignées → 1 sac.'); }
@@ -870,8 +929,15 @@ function bindAll(root, c, ctx) {
   $('[data-goldconv]', root)?.addEventListener('click', () => {
     const gt = c.goldTrack;
     let moved = false;
+    const prev = { ...gt };
     while (gt.handfuls >= 10 && gt.bags < 10) { gt.handfuls -= 10; gt.bags++; moved = true; }
     while (gt.bags >= 10 && gt.chests < 1) { gt.bags -= 10; gt.chests++; moved = true; }
+    if (moved) {
+      const cur = { ...gt };
+      c.goldTrack = prev;
+      pushSheetUndo(c, 'sheetUndoGold');
+      c.goldTrack = cur;
+    }
     refresh();
     toast(moved ? 'Or converti : 10 poignées → 1 sac, 10 sacs → 1 coffre.' : 'Rien à convertir.');
   });
@@ -1407,6 +1473,7 @@ function openDamageModal(c, thr, activeBf, onDone, armMaxOverride = null) {
   $('#dmg-cancel', sheet).addEventListener('click', () => back.remove());
   $('#dmg-apply', sheet).addEventListener('click', () => {
     const res = compute();
+    pushSheetUndo(c, 'sheetUndoDamage');
     c.hp.current = Math.max(0, c.hp.current - res.hpMarked);
     c.armorSlots.used = Math.min(12, (c.armorSlots.used || 0) + res.armorSpent);
     saveChar(c);

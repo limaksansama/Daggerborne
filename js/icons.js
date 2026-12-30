@@ -69,6 +69,9 @@ const UI_PATHS = {
   edit: `<path d="M16.9 3.6l3.5 3.5-10.9 10.9-4.1.6.6-4.1L16.9 3.6Z"/>`,
   refresh: `<path fill-rule="evenodd" d="M12 4a8 8 0 0 1 7.4 5H17v2h5V6h-2v1.8A9.8 9.8 0 0 0 12 2C6.5 2 2 6.5 2 12h2a8 8 0 0 1 8-8Zm0 16a8 8 0 0 1-7.4-5H7v-2H2v5h2v-1.8A9.8 9.8 0 0 0 12 22c5.5 0 10-4.5 10-10h-2a8 8 0 0 1-8 8Z"/>`,
   warning: `<path fill-rule="evenodd" d="M12 3L2.2 20h19.6L12 3Zm-1 6.5h2v5.3h-2V9.5Zm0 6.8h2V18h-2v-1.7Z"/>`,
+  save: `<path fill-rule="evenodd" d="M5 3h11l4 4v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm2 2v4h7V5H7Zm5 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"/>`,
+  copy: `<path fill-rule="evenodd" d="M8 3h10a2 2 0 0 1 2 2v11h-2V5H8V3ZM5 7h9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Zm0 2v10h9V9H5Z"/>`,
+  folder: `<path d="M3 6a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6Z"/>`,
   star: `<path d="M12 2.4l2.8 5.9 6.5.9-4.7 4.5 1.1 6.5-5.7-3-5.7 3 1.1-6.5-4.7-4.5 6.5-.9L12 2.4Z"/>`,
 };
 

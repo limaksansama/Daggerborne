@@ -1,16 +1,19 @@
 /* Outils du MJ : pool de Peur, comptes à rebours, tracker d'affrontement actif,
    référence complète des règles SRD 2.0, bestiaire (statblocks complets) et environnements */
-import { $, $$, el, esc, go, T, data, toast, confirmModal, uid, getState, setState } from '../core.js';
+import { $, $$, el, esc, go, T, data, toast, confirmModal, uid, getState, setState, MAX_SAVED_ENCOUNTERS, sanitizeEncounter } from '../core.js';
 import {
   RULES_CONDITIONS, RULES_REST, RULES_ENCOUNTER, RULES_MULTICLASS,
   RULES_THRESHOLDS, RULES_DEATH, RULES_TEAMWORK, RULES_HAZARDS, RULES_CAMPAIGN_FRAMES,
 } from '../gmRules.js';
-import { ADVERSARY_POINT_COST, calcEncounterBudget, calcEncounterSpent, formatAtkBonus } from '../rules.js';
+import {
+  ADVERSARY_POINT_COST, calcEncounterBudget, calcEncounterSpent, formatAtkBonus,
+  computeEquipmentModifiers, calcArmorScore, calcThresholdsDetail, resolveBeastform, calcCompanionStats,
+} from '../rules.js';
 import { rollDice } from '../dice3d.js';
 
 import { t, getLang } from '../i18n.js';
 import { uiIcon } from '../icons.js';
-let gmUi = { tab: 'fear', tier: null, type: null, q: '', envTier: null, envQ: '' };
+let gmUi = { tab: 'fear', tier: null, type: null, q: '', envTier: null, envQ: '', scenesOpen: null };
 const openEncDetails = new Set();
 let gmSeq = 0;
 
@@ -22,7 +25,7 @@ const TYPE_KEYS = {
   standard: 'gmTypeStandard', support: 'gmTypeSupport',
 };
 const typeLabel = (type) => (TYPE_KEYS[type] ? t(TYPE_KEYS[type]) : type);
-const ADV_CONDS = ['Vulnérable', 'Entravé', 'Caché', 'Empoisonné'];
+const ADV_CONDS = ['Vulnérable', 'Entravé', 'Caché', 'Empoisonné', 'Inconscient'];
 /* Libellé de l'onglet Affrontement, partagé par le rendu et la mise à jour live. */
 const encTabLabel = (n) => `${t('gmTabEncounter')}${n ? ` (${n})` : ''}`;
 
@@ -68,8 +71,9 @@ async function drawFear(main, st) {
     <div class="card">
       <div class="fear-pool" id="fear-pool"></div>
       <div style="display:flex;gap:.5rem;margin-top:.9rem;flex-wrap:wrap">
-        <button class="btn ghost small" id="fear-add">${t('gmFearAdd')}</button>
-        <button class="btn ghost small" id="fear-rem">${t('gmFearRemove')}</button>
+        <button class="btn small" id="fear-add">${esc(t('gmFearQuickRoll'))}</button>
+        <button class="btn ghost small" id="fear-rem">${esc(t('gmFearQuickSpotlight'))}</button>
+        <button class="btn ghost small" id="fear-spend-2">${esc(t('gmFearQuickMajor'))}</button>
         <button class="btn ghost small" id="fear-reset">${t('gmReset')}</button>
       </div>
       <p class="ch-desc" style="margin-top:.7rem;font-size:.78rem">${t('gmFearHint')}</p>
@@ -123,8 +127,28 @@ async function drawFear(main, st) {
     }));
   };
   drawFearPips();
-  $('#fear-add', main).addEventListener('click', () => { setState(s => { s.fear = Math.min(12, s.fear + 1); }); drawFearPips(); });
-  $('#fear-rem', main).addEventListener('click', () => { setState(s => { s.fear = Math.max(0, s.fear - 1); }); drawFearPips(); });
+  $('#fear-add', main).addEventListener('click', () => {
+    let n = 0;
+    setState(s => { s.fear = Math.min(12, s.fear + 1); n = s.fear; });
+    toast(t('gmFearQuickAddToast', { n }));
+    drawFearPips();
+  });
+  $('#fear-rem', main).addEventListener('click', () => {
+    let n = 0;
+    setState(s => { s.fear = Math.max(0, s.fear - 1); n = s.fear; });
+    toast(t('gmFearQuickSpendToast', { d: 1, n }));
+    drawFearPips();
+  });
+  $('#fear-spend-2', main)?.addEventListener('click', () => {
+    let spent = 0, n = 0;
+    setState(s => {
+      spent = Math.min(2, s.fear);
+      s.fear = Math.max(0, s.fear - 2);
+      n = s.fear;
+    });
+    if (spent > 0) toast(t('gmFearQuickSpendToast', { d: spent, n }));
+    drawFearPips();
+  });
   $('#fear-reset', main).addEventListener('click', () => { setState(s => { s.fear = 0; }); drawFearPips(); });
 
   const cds = $('#cds', main);
@@ -170,20 +194,204 @@ async function drawFear(main, st) {
   });
 }
 
+/* ---------- Scènes d'affrontement enregistrées : helpers ---------- */
+function cloneEncounterSnapshot(enc, { resetCombat = false } = {}) {
+  const clean = sanitizeEncounter(enc);
+  delete clean.savedId;
+  if (resetCombat) {
+    clean.active = clean.active.map(it => ({
+      ...it,
+      hpMarked: 0,
+      stressMarked: 0,
+      conditions: [],
+    }));
+  }
+  return JSON.parse(JSON.stringify(clean));
+}
+
+function encounterSignature(enc) {
+  const clean = sanitizeEncounter(enc);
+  const adjKeys = Object.keys(clean.adj || {}).filter(k => clean.adj[k]).sort();
+  return JSON.stringify({
+    pcCount: clean.pcCount,
+    adj: adjKeys,
+    environmentId: clean.environmentId || null,
+    active: clean.active.map(it => ({
+      advId: it.advId || null,
+      name: it.name,
+      type: it.type,
+      tier: it.tier,
+      difficulty: it.difficulty,
+      hpMax: it.hpMax,
+      hpMarked: it.hpMarked,
+      stressMax: it.stressMax,
+      stressMarked: it.stressMarked,
+      major: it.major,
+      severe: it.severe,
+      atkBonus: it.atkBonus,
+      atkName: it.atkName,
+      atkDamage: it.atkDamage,
+      conditions: [...(it.conditions || [])].sort(),
+      notes: it.notes || '',
+    })),
+  });
+}
+
+function hasCombatProgress(enc) {
+  return (enc?.active || []).some(it => (it.hpMarked || 0) > 0 || (it.stressMarked || 0) > 0 || (it.conditions || []).length > 0);
+}
+
+function suggestSceneName(enc, activeEnv) {
+  if (activeEnv) return String(getLang() === 'en' ? (activeEnv.en || activeEnv.fr) : (activeEnv.fr || activeEnv.en)).slice(0, 80);
+  const first = enc?.active?.[0]?.name;
+  if (first) return String(first).replace(/\s+#\d+$/, '').slice(0, 80);
+  return '';
+}
+
+function openSceneNameModal({ title, initialName = '', showResetOpt = false, metaText = '', onConfirm }) {
+  const back = el(`<div class="modal-back" role="dialog" aria-modal="true"></div>`);
+  const sheet = el(`<div class="modal-sheet"></div>`);
+  back.appendChild(sheet);
+  document.body.appendChild(back);
+  const close = () => back.remove();
+  back.addEventListener('click', (e) => { if (e.target === back) close(); });
+  sheet.innerHTML = `
+    <h3>${esc(title)}</h3>
+    ${metaText ? `<div class="ms-meta" style="margin-bottom:.55rem">${esc(metaText)}</div>` : ''}
+    <div class="field">
+      <label for="sc-name-in">${esc(t('gmSceneNameLabel'))}</label>
+      <input type="text" id="sc-name-in" maxlength="80" placeholder="${esc(t('gmSceneNamePlaceholder'))}">
+    </div>
+    ${showResetOpt ? `
+      <label style="display:flex;align-items:center;gap:.45rem;font-size:.82rem;color:var(--text-dim);margin:.4rem 0 .2rem;cursor:pointer">
+        <input type="checkbox" id="sc-reset-cb" style="accent-color:var(--golden)">
+        <span>${esc(t('gmSceneResetOnSave'))}</span>
+      </label>` : ''}
+    <div style="display:flex;gap:.5rem;justify-content:flex-end;margin-top:.85rem">
+      <button class="btn ghost small" id="sc-cancel">${t('cancel')}</button>
+      <button class="btn small" id="sc-ok">${uiIcon('save')} ${esc(t('gmSceneSave'))}</button>
+    </div>`;
+  const input = $('#sc-name-in', sheet);
+  input.value = initialName;
+  const submit = () => {
+    const name = input.value.trim().slice(0, 80);
+    if (!name) { toast(t('gmSceneNeedName')); input.focus(); return; }
+    const resetCombat = !!$('#sc-reset-cb', sheet)?.checked;
+    close();
+    onConfirm(name, resetCombat);
+  };
+  $('#sc-cancel', sheet).addEventListener('click', close);
+  $('#sc-ok', sheet).addEventListener('click', submit);
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); submit(); }
+    else if (e.key === 'Escape') { e.preventDefault(); close(); }
+  });
+  setTimeout(() => { input.focus(); input.select(); }, 20);
+}
+
 /* ---------- Tracker d'Affrontement & Calculateur de Points de Combat ---------- */
 async function drawEncounter(body, main, st, seq = gmSeq) {
-  const [adversaries, environments] = await Promise.all([data('adversaries'), data('environments')]);
+  const [adversaries, environments, weapons, armors, subclasses, beastforms] = await Promise.all([
+    data('adversaries'), data('environments'), data('weapons'), data('armors'), data('subclasses'), data('beastforms'),
+  ]);
   if (seq !== gmSeq || !body.isConnected) return;
   st.encounter = st.encounter || { pcCount: 4, adj: {}, active: [], environmentId: null };
+  st.savedEncounters = Array.isArray(st.savedEncounters) ? st.savedEncounters : [];
   const enc = st.encounter;
+  const savedList = st.savedEncounters;
+  const linkedScene = enc.savedId ? savedList.find(s => s.id === enc.savedId) || null : null;
+  const isSceneDirty = linkedScene
+    ? encounterSignature(enc) !== encounterSignature(linkedScene.encounter)
+    : (enc.active.length > 0 || !!enc.environmentId);
+  const canSaveInPlace = !!linkedScene && isSceneDirty;
+  const canSaveAs = enc.active.length > 0 || !!enc.environmentId || !!linkedScene;
+  const scenesOpen = gmUi.scenesOpen === null ? (savedList.length > 0 && !enc.active.length) : gmUi.scenesOpen;
   const pcCount = enc.pcCount || 4;
   const adj = enc.adj || {};
   const budget = calcEncounterBudget(pcCount, adj);
   const spent = calcEncounterSpent(enc.active, pcCount);
   const activeEnv = enc.environmentId ? environments.find(e => e.id === enc.environmentId) : null;
+  const envLabel = (env) => getLang() === 'en' ? (env.en || env.fr) : (env.fr || env.en);
+  const partyChars = Array.isArray(st.characters) ? st.characters : [];
+  const partyCardsHtml = partyChars.length ? partyChars.map(c => {
+    const bfMeta = c.beastform?.id ? beastforms.find(b => b.id === c.beastform.id) : null;
+    const activeBf = resolveBeastform(bfMeta, c.beastform, beastforms, c.traits || {});
+    const equipMods = computeEquipmentModifiers(c, { weapons, armors });
+    const effTrait = (k) => (c.traits?.[k] || 0) + (activeBf && activeBf.trait === k ? (activeBf.traitBonus || 0) : 0) + (equipMods.traits?.[k] || 0);
+    const eva = Math.max(0, (c.evasion || 0) + (activeBf?.evasionBonus || 0) + (equipMods.evasion || 0));
+    const armMax = calcArmorScore(c, { weapons, armors, equipMods, effTrait });
+    const thr = calcThresholdsDetail(c, { subclasses, effTrait, weapons, armors, equipMods });
+    const compStats = calcCompanionStats(c);
+    const hopeMax = Math.max(0, 6 + (compStats?.hopeBonus || 0) - (c.scars || 0));
+    const conds = Array.isArray(c.conditions) ? c.conditions : [];
+    return `<button type="button" class="card" data-party-char="${esc(c.id)}" style="text-align:left;padding:.55rem .7rem;cursor:pointer;display:flex;flex-direction:column;gap:.25rem;min-width:0">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:.4rem">
+        <b style="color:var(--golden);font-size:.86rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.name || t('unnamed'))}</b>
+        <span class="tag" style="font-size:.66rem">Niv. ${esc(c.level || 1)}</span>
+      </div>
+      <div style="font-size:.72rem;color:var(--text-dim)">Éva <b>${eva}</b> · ${esc(t('cmpThresholds'))} <b>${thr.major}/${thr.severe}</b> · Arm <b>${c.armorSlots?.used || 0}/${armMax}</b></div>
+      <div style="font-size:.72rem;color:var(--text-dim)">♥ <b>${c.hp?.current ?? 0}/${c.hp?.max ?? 6}</b> · Stress <b>${c.stress?.current ?? 0}/${c.stress?.max ?? 6}</b> · ✦ <b>${c.hope?.current ?? 0}/${hopeMax}</b></div>
+      ${conds.length ? `<div style="display:flex;flex-wrap:wrap;gap:.25rem;margin-top:.1rem">${conds.map(cd => `<span class="tag" style="font-size:.64rem;background:rgba(166,46,60,.25);border-color:#d46868;color:#ffb4b4">${esc(cd)}</span>`).join('')}</div>` : ''}
+    </button>`;
+  }).join('') : '';
 
   body.innerHTML = `
-    <div class="section-title" style="margin-top:0">${t('gmCombatBudget')}</div>
+    ${partyChars.length ? `
+    <details class="card" open style="margin-bottom:.85rem">
+      <summary style="cursor:pointer;font-size:.84rem;font-weight:700;color:var(--golden)">${esc(t('gmPartySummary'))} (${partyChars.length})</summary>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:.5rem;margin-top:.65rem">${partyCardsHtml}</div>
+    </details>` : ''}
+    <div class="section-title" style="margin-top:0">${t('gmSavedScenes')}</div>
+    <div class="card" style="margin-bottom:.85rem">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap">
+        <div style="display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;min-width:0">
+          <span style="font-size:.82rem;color:var(--text-dim)">${esc(t('gmSceneActiveLabel'))}</span>
+          ${linkedScene
+            ? `<b style="color:var(--golden);word-break:break-word">${esc(linkedScene.name)}</b>`
+            : `<span style="font-size:.82rem;color:var(--text-faint)">${esc(t('gmSceneDraft'))}</span>`}
+          ${linkedScene && isSceneDirty
+            ? `<span class="tag" style="border-color:var(--golden);color:var(--golden)">${esc(t('gmSceneModified'))}</span>`
+            : ''}
+        </div>
+        <div style="display:flex;gap:.4rem;flex-wrap:wrap">
+          ${canSaveInPlace ? `<button class="btn small" id="enc-scene-save">${uiIcon('save')} ${esc(t('gmSceneSave'))}</button>` : ''}
+          <button class="btn ${canSaveInPlace ? 'ghost' : ''} small" id="enc-scene-saveas" ${!canSaveAs ? 'disabled' : ''}>${uiIcon('save')} ${esc(t('gmSceneSaveAs'))}</button>
+          <button class="btn ghost small" id="enc-scenes-toggle" aria-expanded="${scenesOpen ? 'true' : 'false'}">${uiIcon('folder')} ${esc(t('gmSavedScenesCount', { n: savedList.length }))}</button>
+        </div>
+      </div>
+      ${scenesOpen ? `
+        <div id="enc-scenes-list" style="margin-top:.75rem;padding-top:.75rem;border-top:1px solid var(--border)">
+          ${!savedList.length ? `
+            <div class="empty" style="margin:0;padding:.9rem .7rem">
+              <div class="e-title">${esc(t('gmSceneNoSaved'))}</div>
+              <div class="e-sub">${esc(t('gmSceneNoSavedSub'))}</div>
+            </div>
+          ` : savedList.slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).map(sc => {
+            const sEnc = sc.encounter || { pcCount: 4, adj: {}, active: [], environmentId: null };
+            const sPcs = sEnc.pcCount || 4;
+            const sBudget = calcEncounterBudget(sPcs, sEnc.adj || {});
+            const sSpent = calcEncounterSpent(sEnc.active || [], sPcs);
+            const sEnv = sEnc.environmentId ? environments.find(e => e.id === sEnc.environmentId) : null;
+            const isActive = linkedScene?.id === sc.id;
+            const sid = esc(sc.id);
+            return `
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:.55rem;flex-wrap:wrap;padding:.55rem .65rem;margin-bottom:.45rem;border-radius:10px;background:var(--panel-3);border:1px solid ${isActive ? 'var(--golden)' : 'var(--border)'}">
+                <div style="min-width:0;flex:1 1 180px">
+                  <div class="li-name" style="color:${isActive ? 'var(--golden)' : 'var(--text)'};word-break:break-word">${esc(sc.name)}</div>
+                  <div class="ms-meta" style="margin-top:.15rem">${esc(t('gmSceneSaveMeta', { adv: (sEnc.active || []).length, spent: sSpent, budget: sBudget, pcs: sPcs }))}${sEnv ? ` · ${esc(envLabel(sEnv))}` : ''}</div>
+                </div>
+                <div style="display:flex;gap:.35rem;flex-wrap:wrap;align-items:center">
+                  <button class="btn small" data-sc-load="${sid}">${esc(t('gmSceneLoad'))}</button>
+                  <button class="icon-btn" style="width:32px;height:32px" data-sc-dup="${sid}" title="${esc(t('gmSceneDuplicate'))}">${uiIcon('copy')}</button>
+                  <button class="icon-btn" style="width:32px;height:32px" data-sc-ren="${sid}" title="${esc(t('gmSceneRename'))}">${uiIcon('edit')}</button>
+                  <button class="icon-btn" style="width:32px;height:32px" data-sc-del="${sid}" title="${esc(t('gmSceneDelete'))}">${uiIcon('trash')}</button>
+                </div>
+              </div>`;
+          }).join('')}
+        </div>` : ''}
+    </div>
+
+    <div class="section-title">${t('gmCombatBudget')}</div>
     <div class="card">
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.7rem;margin-bottom:.7rem">
         <div style="display:flex;align-items:center;gap:.5rem">
@@ -302,6 +510,10 @@ async function drawEncounter(body, main, st, seq = gmSeq) {
           }).join('')}
         </div>
 
+        <div style="margin-top:.55rem">
+          <input type="text" data-enc-notes="${safeUid}" value="${esc(inst.notes || '')}" maxlength="400" placeholder="${esc(t('gmAdvNotesPlaceholder'))}" style="width:100%;background:var(--panel-3);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:.4rem .6rem;font-size:.78rem">
+        </div>
+
         ${def?.features?.length ? `
           <details style="margin-top:.55rem" data-enc-det="${safeUid}" ${openEncDetails.has(inst.uid) ? 'open' : ''}>
             <summary style="cursor:pointer;font-size:.76rem;color:var(--text-faint)">${esc(t('gmStatblock', { n: def.features.length }))}</summary>
@@ -318,6 +530,115 @@ async function drawEncounter(body, main, st, seq = gmSeq) {
       else openEncDetails.delete(det.dataset.encDet);
     }));
   }
+
+  $('#enc-scenes-toggle', body).addEventListener('click', () => {
+    gmUi.scenesOpen = !scenesOpen;
+    render(main);
+  });
+  $('#enc-scene-save', body)?.addEventListener('click', () => {
+    if (!linkedScene) return;
+    setState(s => {
+      const target = (s.savedEncounters || []).find(x => x.id === linkedScene.id);
+      if (!target) return;
+      target.encounter = cloneEncounterSnapshot(s.encounter);
+      target.updatedAt = Date.now();
+    });
+    toast(t('gmSceneUpdatedToast', { name: linkedScene.name }));
+    render(main);
+  });
+  $('#enc-scene-saveas', body)?.addEventListener('click', () => {
+    if (savedList.length >= MAX_SAVED_ENCOUNTERS) {
+      toast(t('gmSceneLimitReached', { max: MAX_SAVED_ENCOUNTERS }));
+      return;
+    }
+    const metaText = `${t('gmSceneSaveMeta', { adv: enc.active.length, spent, budget, pcs: pcCount })}${activeEnv ? ` · ${envLabel(activeEnv)}` : ''}`;
+    openSceneNameModal({
+      title: t('gmSceneSaveModalTitle'),
+      initialName: linkedScene ? linkedScene.name : suggestSceneName(enc, activeEnv),
+      showResetOpt: hasCombatProgress(enc),
+      metaText,
+      onConfirm: (name, resetCombat) => {
+        const newId = uid();
+        const snap = cloneEncounterSnapshot(getState().encounter, { resetCombat });
+        setState(s => {
+          s.savedEncounters = Array.isArray(s.savedEncounters) ? s.savedEncounters : [];
+          s.savedEncounters.push({ id: newId, name, updatedAt: Date.now(), encounter: snap });
+          s.encounter.savedId = newId;
+        });
+        gmUi.scenesOpen = true;
+        toast(t('gmSceneSavedToast', { name }));
+        render(main);
+      },
+    });
+  });
+  $$('[data-sc-load]', body).forEach(b => b.addEventListener('click', async () => {
+    const sc = getState().savedEncounters.find(x => x.id === b.dataset.scLoad);
+    if (!sc) return;
+    const cur = getState().encounter;
+    const hasCurrent = (cur.active?.length || 0) > 0 || !!cur.environmentId;
+    const curLinked = cur.savedId ? getState().savedEncounters.find(x => x.id === cur.savedId) : null;
+    const curDirty = curLinked
+      ? encounterSignature(cur) !== encounterSignature(curLinked.encounter)
+      : hasCurrent;
+    if (hasCurrent && curDirty) {
+      const ok = await confirmModal(t('gmSceneLoadConfirm', { name: sc.name }), { danger: true });
+      if (!ok) return;
+    }
+    openEncDetails.clear();
+    const loaded = cloneEncounterSnapshot(sc.encounter);
+    loaded.savedId = sc.id;
+    setState(s => { s.encounter = loaded; });
+    toast(t('gmSceneLoadedToast', { name: sc.name }));
+    render(main);
+  }));
+  $$('[data-sc-dup]', body).forEach(b => b.addEventListener('click', () => {
+    const sc = getState().savedEncounters.find(x => x.id === b.dataset.scDup);
+    if (!sc) return;
+    if (getState().savedEncounters.length >= MAX_SAVED_ENCOUNTERS) {
+      toast(t('gmSceneLimitReached', { max: MAX_SAVED_ENCOUNTERS }));
+      return;
+    }
+    const suffix = ` (${t('gmSceneCopySuffix')})`;
+    const copyName = (sc.name.slice(0, 80 - suffix.length) + suffix).trim();
+    setState(s => {
+      s.savedEncounters.push({
+        id: uid(),
+        name: copyName,
+        updatedAt: Date.now(),
+        encounter: cloneEncounterSnapshot(sc.encounter),
+      });
+    });
+    toast(t('gmSceneDuplicatedToast', { name: copyName }));
+    render(main);
+  }));
+  $$('[data-sc-ren]', body).forEach(b => b.addEventListener('click', () => {
+    const sc = getState().savedEncounters.find(x => x.id === b.dataset.scRen);
+    if (!sc) return;
+    openSceneNameModal({
+      title: t('gmSceneRenameModalTitle'),
+      initialName: sc.name,
+      showResetOpt: false,
+      onConfirm: (name) => {
+        setState(s => {
+          const target = s.savedEncounters.find(x => x.id === sc.id);
+          if (target) { target.name = name; target.updatedAt = Date.now(); }
+        });
+        toast(t('gmSceneRenamedToast', { name }));
+        render(main);
+      },
+    });
+  }));
+  $$('[data-sc-del]', body).forEach(b => b.addEventListener('click', async () => {
+    const sc = getState().savedEncounters.find(x => x.id === b.dataset.scDel);
+    if (!sc) return;
+    if (!await confirmModal(t('gmSceneDeleteConfirm', { name: sc.name }), { danger: true })) return;
+    setState(s => {
+      s.savedEncounters = s.savedEncounters.filter(x => x.id !== sc.id);
+      if (s.encounter?.savedId === sc.id) delete s.encounter.savedId;
+    });
+    toast(t('gmSceneDeletedToast', { name: sc.name }));
+    render(main);
+  }));
 
   $('#enc-pc-dec', body).addEventListener('click', () => { setState(s => { s.encounter.pcCount = Math.max(1, (s.encounter.pcCount || 4) - 1); }); render(main); });
   $('#enc-pc-inc', body).addEventListener('click', () => { setState(s => { s.encounter.pcCount = Math.min(10, (s.encounter.pcCount || 4) + 1); }); render(main); });
@@ -400,6 +721,17 @@ async function drawEncounter(body, main, st, seq = gmSeq) {
     const note = bonus ? `1d20${bonus >= 0 ? '+' + bonus : bonus}` : '1d20';
     rollDice(note, { label: `${t('d3dAttackLabel', { name: it.name })}${it.atkName ? ' (' + it.atkName + ')' : ''}` });
   }));
+  $$('[data-party-char]', body).forEach(b => b.addEventListener('click', () => {
+    go('sheet', b.dataset.partyChar);
+  }));
+  $$('[data-enc-notes]', body).forEach(inp => inp.addEventListener('change', () => {
+    const u = inp.dataset.encNotes;
+    const val = inp.value.slice(0, 400);
+    setState(s => {
+      const it = s.encounter.active.find(x => x.uid === u);
+      if (it) it.notes = val;
+    });
+  }));
   $$('[data-enc-dmg]', body).forEach(b => b.addEventListener('click', () => {
     const it = st.encounter.active.find(x => x.uid === b.dataset.encDmg);
     if (!it || !it.atkDamage) return;
@@ -432,6 +764,7 @@ function addAdversaryToEncounter(a) {
       atkName: a.atkName || '',
       atkDamage: a.atkDamage || '',
       conditions: [],
+      notes: '',
     });
   });
   toast(t('gmAdvAdded', { name: displayName }));

@@ -3,7 +3,24 @@
 Toutes les modifications notables de **Daggerborne** sont documentées dans ce fichier.
 
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
-La version de référence du projet est celle de `package.json` (`0.8.3-BETA`).
+La version de référence du projet est celle de `package.json` (`0.8.4-BETA`).
+
+## [0.8.4-BETA] — 30 décembre 2026
+
+### Ajouté — confort mobile, outils du MJ & filtrage SRD 2.0
+
+- **Retour Android global & modales (`js/core.js`)** : fermeture de la modale active via le bouton physique Retour (`popstate`) sur l'ensemble de l'application (en laissant le wizard de montée de niveau gérer son propre historique multi-étapes).
+- **Écran maintenu allumé / Wake Lock (`js/app.js`, `js/views/settings.js`)** : option `Garder l'écran allumé (Wake Lock)` dans les Réglages, avec réacquisition automatique au retour dans l'application et détection de compatibilité du navigateur.
+- **Annulation rapide (Undo) sur la fiche (`js/views/sheet.js`)** : historique de 12 actions permettant d'annuler un faux clic sur les PV, Stress, emplacements d'armure, Espoir, cicatrices, or et dégâts appliqués via le bouton `↶ Annuler` de la barre d'outils.
+- **Outils du MJ enrichis (`js/views/gm.js`, `js/core.js`)** : bandeau dépliable **Résumé du groupe (PJ)** (Évasion, Seuils, Armure, PV, Stress, Espoir, conditions et lien direct vers la fiche), condition `Inconscient` alignée avec la fiche PJ, notes libres persistantes par adversaire (incluses dans la détection de scène modifiée), et raccourcis annotés de Peur (`+1 Jet avec Peur`, `−1 Projecteur`, `−2 Action majeure / Env.`).
+- **Filtre Officiel / Fan Content (`js/views/compendium.js`, `js/views/create.js`, `js/views/settings.js`)** : puces de filtre `Tout` / `SRD officiel` / `Fan (H&F)` sur les 5 onglets du compendium contenant du contenu Hope & Fear, plus option globale `Masquer le contenu Fan / Hope & Fear` dans les Réglages (également appliquée à la création de personnage).
+- **Duplication de personnage (`js/views/chars.js`, `js/core.js`)** : bouton de duplication directe sur chaque fiche de la liste des personnages (nouvel identifiant, suffixe `(copie)` / `(copy)`).
+
+### Technique & vérifications
+
+- **Version** : `v.0.8.4-BETA` ; cache `daggerborne-v78` (`?v=78`).
+- **Vérifications** : `npm run lint`, `npm test` et `npm run build` exécutés localement (voir résumé de release).
+- **APK** : généré et publié automatiquement par `.github/workflows/build-apk.yml` lors du push vers GitHub (tag `v0.8.4-beta`).
 
 ## [0.8.3-BETA] — 19 décembre 2026
 

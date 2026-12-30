@@ -374,21 +374,48 @@ test('core: importFullBackupFromText supports merge and replace modes', () => {
   backup.data.characters[0].name = 'Kaliros Évolué';
   backup.data.characters.push({ id: 'c-2', name: 'Vaelen', traits: { agility: 2 } });
 
+  backup.data.savedEncounters = [
+    { id: 'sc-1', name: 'Embuscade', updatedAt: 200, encounter: { pcCount: 4, adj: {}, active: [{ name: 'Loup', type: 'standard', hpMax: 4 }], environmentId: null } },
+  ];
+
   const mergeRes = core.importFullBackupFromText(JSON.stringify(backup), 'merge');
   assert.equal(mergeRes.updated, 1);
   assert.equal(mergeRes.added, 1);
   assert.equal(mergeRes.total, 2);
   assert.equal(core.getChar('c-1').name, 'Kaliros Évolué');
   assert.equal(core.getChar('c-2').hp.max, 6);
+  assert.equal(core.getState().savedEncounters.length, 1);
+  assert.equal(core.getState().savedEncounters[0].name, 'Embuscade');
+
+  const olderDup = {
+    schema: 'daggerborne-backup-v1',
+    data: {
+      characters: [],
+      savedEncounters: [
+        { id: 'sc-1', name: 'Ancien nom', updatedAt: 100, encounter: { pcCount: 4, adj: {}, active: [], environmentId: null } },
+        { id: 'sc-2', name: 'Boss', updatedAt: 300, encounter: { pcCount: 4, adj: { harder: true }, active: [], environmentId: null } },
+      ],
+    },
+  };
+  core.importFullBackupFromText(JSON.stringify(olderDup), 'merge');
+  assert.equal(core.getState().savedEncounters.length, 2);
+  assert.equal(core.getState().savedEncounters.find(x => x.id === 'sc-1').name, 'Embuscade');
+  assert.equal(core.getState().savedEncounters.find(x => x.id === 'sc-2').name, 'Boss');
 
   const replacePayload = {
     schema: 'daggerborne-backup-v1',
-    data: { characters: [{ id: 'c-only', name: 'Solo', traits: { strength: 2 } }], fear: 7 },
+    data: {
+      characters: [{ id: 'c-only', name: 'Solo', traits: { strength: 2 } }],
+      fear: 7,
+      savedEncounters: [{ id: 'sc-r', name: 'Remplacée', updatedAt: 400, encounter: { pcCount: 3, adj: {}, active: [], environmentId: null } }],
+    },
   };
   const replaceRes = core.importFullBackupFromText(JSON.stringify(replacePayload), 'replace');
   assert.equal(replaceRes.total, 1);
   assert.equal(core.getState().fear, 7);
   assert.equal(core.getChar('c-only').name, 'Solo');
+  assert.equal(core.getState().savedEncounters.length, 1);
+  assert.equal(core.getState().savedEncounters[0].name, 'Remplacée');
 });
 
 test('core: addToHand enforces strict 5-card limit before sending extras to vault', () => {
@@ -1638,6 +1665,127 @@ test('batch 4 sheet: Bare Bones, Vitality, Attuned 4-card cap, Companion 1d6 + u
     assert.deepEqual(pc.beastform.baseIds, t12Bases.map(b => b.id));
     assert.equal(pc.beastform.advantages.length, 4);
     assert.equal(pc.beastform.features.length, 2);
+  } finally {
+    main.remove();
+  }
+});
+
+/* ==================== 0.8.4-BETA Feature Tests ==================== */
+test('v0.8.4: sheet undo, character duplication, GM party summary/notes/Inconscient/Fear shortcuts, and Fan filter', async () => {
+  resetTestState();
+  const pc = core.newCharacter({
+    id: 'u-pc',
+    name: 'Soren',
+    level: 2,
+    hp: { max: 6, current: 5, active: 6, unlocked: 0 },
+    stress: { max: 6, current: 1, active: 6, unlocked: 0 },
+    hope: { max: 6, current: 3 },
+    armorSlots: { max: 12, used: 1 },
+    conditions: ['Vulnérable'],
+    goldTrack: { handfuls: 2, bags: 0, chests: 0 },
+  });
+  core.saveChar(pc);
+
+  const main = new MockElement('main');
+  globalThis.document.body.appendChild(main);
+  try {
+    /* 1. Sheet Undo on HP */
+    await views.sheet.render(main, 'u-pc');
+    assert.equal(main.querySelector('#btn-undo'), null, 'Undo button should stay hidden before mutations');
+    main.querySelector('[data-hpbox="0"]').click();
+    await new Promise(r => setTimeout(r, 15));
+    assert.equal(pc.hp.current, 0);
+    assert.ok(main.querySelector('#btn-undo'), 'Undo button must appear after HP click');
+    main.querySelector('#btn-undo').click();
+    await new Promise(r => setTimeout(r, 15));
+    assert.equal(pc.hp.current, 5, 'Undo must restore previous HP');
+    assert.equal(main.querySelector('#btn-undo'), null, 'Undo button hides when stack is emptied');
+
+    /* 2. Character duplication from list view */
+    await views.chars.render(main, null);
+    const dupBtn = main.querySelector('[data-dup="u-pc"]');
+    assert.ok(dupBtn, 'Duplicate button must render on character card row');
+    dupBtn.click();
+    await new Promise(r => setTimeout(r, 15));
+    assert.equal(core.getState().characters.length, 2);
+    const cloned = core.getState().characters.find(x => x.id !== 'u-pc');
+    assert.ok(cloned && cloned.name.includes('Soren') && cloned.name.includes('copie'));
+
+    /* 3. GM Fear quick spend shortcuts */
+    await views.gm.render(main, null);
+    main.querySelector('[data-gmtab="fear"]').click();
+    await new Promise(r => setTimeout(r, 20));
+    main.querySelector('#fear-add').click();
+    main.querySelector('#fear-add').click();
+    main.querySelector('#fear-add').click();
+    assert.equal(core.getState().fear, 3);
+    main.querySelector('#fear-spend-2').click();
+    assert.equal(core.getState().fear, 1, '−2 Major Move shortcut must subtract 2 Fear');
+    main.querySelector('#fear-rem').click();
+    assert.equal(core.getState().fear, 0);
+
+    /* 4. GM Encounter: party summary, Inconscient condition, adversary notes */
+    core.setState(s => {
+      s.encounter.active = [{
+        uid: 'adv-n1', name: 'Gobelin', type: 'standard', tier: 1,
+        difficulty: 11, hpMax: 4, hpMarked: 0, stressMax: 2, stressMarked: 0,
+        atkBonus: '+1', atkDamage: '1d6', conditions: [], notes: '',
+      }];
+    });
+    main.querySelector('[data-gmtab="encounter"]').click();
+    await new Promise(r => setTimeout(r, 25));
+    assert.ok(main.querySelector('[data-party-char="u-pc"]'), 'GM party summary must display saved PC');
+    assert.ok(main.innerHTML.includes('Vulnérable'), 'GM party summary must display active PC conditions');
+    assert.ok(main.querySelector('[data-enc-cond="adv-n1:Inconscient"]'), 'GM adversary conditions must include Inconscient');
+    const notesIn = main.querySelector('[data-enc-notes="adv-n1"]');
+    assert.ok(notesIn, 'Adversary card must render freeform GM notes input');
+    notesIn.value = 'Sur le pont';
+    notesIn.dispatchEvent({ type: 'change', target: notesIn });
+    assert.equal(core.getState().encounter.active[0].notes, 'Sur le pont');
+
+    /* 5. Settings toggles & Official/Fan compendium filter */
+    await views.settings.render(main, null);
+    assert.ok(main.querySelector('#opt-wakelock'), 'Settings must render Wake Lock checkbox');
+    const hideFanCb = main.querySelector('#opt-hidefan');
+    assert.ok(hideFanCb, 'Settings must render hideFanContent checkbox');
+    hideFanCb.checked = true;
+    hideFanCb.dispatchEvent({ type: 'change', target: hideFanCb });
+    assert.equal(core.getState().settings.hideFanContent, true);
+
+    await views.compendium.render(main, null);
+    const cardsTabBtn = main.querySelector('[data-tab="cards"]');
+    if (cardsTabBtn) {
+      cardsTabBtn.click();
+      await new Promise(r => setTimeout(r, 25));
+    }
+    const officialChip = main.querySelector('[data-source="official"]');
+    const fanChip = main.querySelector('[data-source="fan"]');
+    assert.ok(officialChip && fanChip, 'Compendium must render Official/Fan filter chips');
+    assert.ok(officialChip.classList.contains('active'), 'Official chip defaults active when hideFanContent=true');
+    const allCards = await core.data('domainCards');
+    const expectedOfficialCount = allCards.filter(x => !x.fan).length;
+    assert.ok(main.innerHTML.includes(`${expectedOfficialCount} carte(s)`), `Expected ${expectedOfficialCount} official cards`);
+    fanChip.click();
+    await new Promise(r => setTimeout(r, 25));
+    const expectedFanCount = allCards.filter(x => !!x.fan).length;
+    assert.ok(main.innerHTML.includes(`${expectedFanCount} carte(s)`), `Expected ${expectedFanCount} fan cards`);
+    main.querySelector('[data-source="all"]').click();
+    await new Promise(r => setTimeout(r, 20));
+    core.setState(s => { s.settings.hideFanContent = false; });
+
+    /* 6. Backup sanitizer preserves notes, wakeLock, hideFanContent */
+    const bkp = core.exportBackupPayload();
+    const res = core.importFullBackupFromText(JSON.stringify({
+      ...bkp,
+      data: {
+        ...bkp.data,
+        settings: { diceAnim: true, massiveDamageRule: false, wakeLock: true, hideFanContent: true },
+      },
+    }), 'replace');
+    assert.ok(res.total >= 2);
+    assert.equal(core.getState().settings.wakeLock, true);
+    assert.equal(core.getState().settings.hideFanContent, true);
+    assert.equal(core.getState().encounter.active[0].notes, 'Sur le pont');
   } finally {
     main.remove();
   }

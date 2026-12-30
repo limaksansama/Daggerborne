@@ -37,7 +37,7 @@ import {
   resolveSpellcastValue,
   resolveBeastform,
 } from '../js/rules.js';
-import { newCharacter, addToHand, sanitizeEncounterInst, sanitizeEncounter } from '../js/core.js';
+import { newCharacter, addToHand, sanitizeEncounterInst, sanitizeEncounter, sanitizeSavedEncounter, sanitizeSavedEncounters, MAX_SAVED_ENCOUNTERS } from '../js/core.js';
 import { migrate } from '../js/character-migrate.js';
 import { withTimeout } from '../js/dice3d.js';
 
@@ -832,6 +832,43 @@ test('audit 2: sanitizeEncounterInst preserves qty and sanitizeEncounter expands
   assert.equal(enc.active[0].uid, 'r1');
   assert.equal(enc.active[0].qty, undefined);
   assert.deepEqual(enc.active[3].conditions, ['Vulnérable']);
+  assert.equal(enc.savedId, undefined);
+  const linked = sanitizeEncounter({ pcCount: 4, active: [], savedId: 'sc-123' });
+  assert.equal(linked.savedId, 'sc-123');
+});
+
+test('saved encounters: sanitizeSavedEncounter strips nested savedId, validates names, deduplicates IDs, and caps length', () => {
+  assert.equal(sanitizeSavedEncounter(null), null);
+  assert.equal(sanitizeSavedEncounter({ id: 'x', name: '   ' }), null);
+  const sc = sanitizeSavedEncounter({
+    id: 'sc-1',
+    name: '  Embuscade au pont  ',
+    updatedAt: 123456,
+    encounter: {
+      pcCount: 5,
+      savedId: 'should-be-stripped',
+      adj: { harder: true, fake: true },
+      active: [{ uid: 'a1', name: 'Bandit', type: 'standard', hpMax: 4, hpMarked: 1, qty: 2 }],
+      environmentId: 'env-bridge',
+    },
+  });
+  assert.equal(sc.id, 'sc-1');
+  assert.equal(sc.name, 'Embuscade au pont');
+  assert.equal(sc.updatedAt, 123456);
+  assert.equal(sc.encounter.savedId, undefined);
+  assert.equal(sc.encounter.pcCount, 5);
+  assert.deepEqual(sc.encounter.adj, { harder: true });
+  assert.equal(sc.encounter.active.length, 2);
+  assert.equal(sc.encounter.environmentId, 'env-bridge');
+
+  const many = Array.from({ length: MAX_SAVED_ENCOUNTERS + 5 }, (_, i) => ({
+    id: i < 2 ? 'dup' : `s-${i}`,
+    name: `Scene ${i}`,
+    encounter: { pcCount: 4, active: [] },
+  }));
+  const cleaned = sanitizeSavedEncounters(many);
+  assert.equal(cleaned.length, MAX_SAVED_ENCOUNTERS);
+  assert.equal(new Set(cleaned.map(x => x.id)).size, MAX_SAVED_ENCOUNTERS);
 });
 
 test('audit 2: dice3d withTimeout rejects stalled promises and init assigns diceBox after init()', async () => {
